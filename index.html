@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Song Xu — Crop genomics</title>
+<meta name="description" content="Song Xu, postdoctoral researcher at IGDB, Chinese Academy of Sciences. Polyploid genomes, population genetics, wheat gene expression and research software.">
+<meta name="theme-color" content="#faf9ff">
+<link rel="icon" href="mark.svg">
+<link rel="canonical" href="https://songxu.net/">
+<meta property="og:title" content="Song Xu — Crop genomics">
+<meta property="og:description" content="Research on wheat and sugarcane, publications and software.">
+<meta property="og:image" content="https://songxu.net/helix.webp">
+<noscript><style>.lang,#menu,.cite,.copy .links,.homeblock{display:none!important}</style></noscript>
+<style>
+*{box-sizing:border-box}
+:root{--violet:#6236ea;--ink:#151323;--sub:#575566;--rule:#dddce8;--w:min(86.5%,1320px);--mono:'SFMono-Regular',Consolas,'Liberation Mono',monospace}
+body{margin:0;overflow-x:clip;color:var(--ink);font-family:'Helvetica Neue',Helvetica,Arial,'PingFang SC','Microsoft YaHei',sans-serif;-webkit-font-smoothing:antialiased;background:#fdfdff;font-size:17px;line-height:1.55}
+::selection{background:#dbccff;color:#221540}
+button,input{font:inherit;color:inherit}
+button,a{touch-action:manipulation}
+button{cursor:pointer;background:none;border:0;padding:0}
+a{color:inherit;text-decoration:none}
+a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #9e7dff;outline-offset:4px}
+h1,h2,h3,p,figure{margin:0}h1,h2,h3{line-height:1.06;font-weight:500;letter-spacing:-.052em}p{color:var(--sub);text-wrap:pretty}
+header,footer,.wrap{width:var(--w);margin:auto}
+header,nav,.logo,.lang,.action,.links,footer,.bar,.lineup,.tabrow{display:flex;align-items:center}
+header{height:90px;justify-content:space-between;position:relative;z-index:4}
+.logo{gap:10px;font-size:23px;letter-spacing:-1px;font-weight:650}
+.logo svg{width:34px;height:34px;transition:transform .45s}.logo:hover svg{transform:rotate(180deg)}
+nav{gap:clamp(20px,2.45vw,44px);font-size:15px;font-weight:500}
+nav a{position:relative;transition:color .2s;padding:13px 0}
+nav a[aria-current],nav a:hover,footer a:hover,.inline:hover,summary:hover,.plain:hover{color:var(--violet)}
+nav a[aria-current]:after{content:"";height:2px;background:currentColor;position:absolute;bottom:6px;left:0;right:0}
+.lang{gap:8px;font-size:14px;font-weight:500;border:1px solid #d8d6e5;border-radius:40px;padding:8px 15px;transition:.2s}
+.lang:hover,.ghost:hover{border-color:#8d72ee;color:var(--violet);background:#f3efff}
+.lang svg,.action svg,.mini svg{width:18px;height:18px}
+#menu{display:none}
+body:before{content:"";position:absolute;inset:0 0 auto;z-index:-1;height:820px;background:radial-gradient(ellipse 48% 58% at 79% 42%,#e4dbff 0%,#f2efff 47%,transparent 100%),linear-gradient(#f9f9ff,#fdfdff);pointer-events:none}
+body:not(.home):before{height:465px;opacity:.69}
+.hero{position:relative;display:flex;align-items:center;min-height:clamp(540px,44.5vw,685px);}
+.copy{width:55%;position:relative;z-index:1;padding:52px 0 76px}
+.kicker,.meta{font:500 13px/1.5 var(--mono);text-transform:uppercase;color:var(--violet);letter-spacing:.085em}
+.kicker{display:flex;align-items:center;gap:12px}
+.kicker:before{content:"";display:block;width:30px;height:2px;background:currentColor}
+.hero h1{font-size:clamp(96px,10.45vw,167px);letter-spacing:-.065em;margin:19px 0 26px -.053em;font-weight:500;white-space:nowrap;line-height:.98}
+.dot{color:var(--violet)}
+.hero p{font-size:clamp(18px,1.46vw,23px);color:#444257;max-width:26em;line-height:1.54;letter-spacing:-.018em}
+.hero strong{font-weight:500;color:#242136}
+.links{gap:14px;margin-top:34px;flex-wrap:wrap}
+.action{display:inline-flex;justify-content:center;gap:10px;padding:14px 24px;border-radius:100px;font-size:15px;line-height:1.3;font-weight:500;background:var(--violet);border:1px solid transparent;color:white;transition:transform .24s,background .24s,border-color .24s}
+.action:hover{background:#4f25cd;transform:translateY(-2px)}
+.action.ghost{color:var(--ink);background:transparent;border:1px solid #cbc9da}
+.action.ghost:hover{background:#eee9ff;border-color:#ac9ce1}
+.sculpt{position:absolute;width:min(49%,680px);right:-1.8%;top:49%;transform:translateY(-50%);mix-blend-mode:multiply;pointer-events:none}
+.sculpt img{display:block;width:100%;height:auto;transform:rotate(6deg)}
+.sculpt:after{content:'';position:absolute;bottom:5%;left:19%;right:19%;height:6%;background:radial-gradient(ellipse,#8764ef55,transparent 68%);filter:blur(13px);z-index:-1}
+.sculpt:before{content:'';position:absolute;inset:0 -1%;background:radial-gradient(#9367e94a .9px,transparent 1px) center/19px 19px;mask-image:radial-gradient(ellipse,#000 10%,transparent 72%);z-index:-1}
+.homeblock{border-top:1px solid var(--rule);padding:38px 0 76px}
+.bar{justify-content:space-between;gap:1em;margin-bottom:30px}
+h2{font-size:clamp(32px,3.2vw,54px);font-weight:500}
+.plain,.inline,summary{font-size:15px;font-weight:500;text-underline-offset:5px;text-decoration:underline;text-decoration-color:#b8b0d3}
+.inline{color:var(--violet);overflow-wrap:anywhere}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+.piece{display:block;min-width:0}
+.art{position:relative;isolation:isolate;overflow:hidden;aspect-ratio:1.95;border-radius:19px;background:linear-gradient(133deg,#1d1148,#392075 56%,#6237c6);display:grid;place-items:center}
+.art svg{width:100%;height:100%;display:block;transition:transform .6s}
+.piece:hover .art svg{transform:scale(1.05)}
+.piece h3{font-size:26px;margin:22px 0 9px;font-weight:500}
+.piece p{font-size:16px}
+.vinylArt{background:linear-gradient(112deg,#e5dffc,#c2b2f6)}
+.record{position:absolute;width:45%;aspect-ratio:1;left:40%;top:8%;border-radius:50%;background:repeating-radial-gradient(#090812 0 1px,#20202b 1.1px 1.9px,#111018 2.2px 3.5px);box-shadow:0 10px 20px #1106213d;transition:transform .55s}
+.record:before{position:absolute;content:'';inset:0;border-radius:inherit;background:repeating-conic-gradient(from 22deg,transparent,#ffffff31 21deg,transparent 51deg,transparent 102deg)}
+.record:after{position:absolute;content:'';inset:34%;border-radius:inherit;background:radial-gradient(#17131f 0 5%,#8969fc 6% 64%,#7454e5 65%)}
+.cover{position:absolute;top:9%;left:16%;width:42%;aspect-ratio:1;transform:rotate(-8deg);background:#572aea;box-shadow:0 18px 24px #25154b4f;overflow:hidden;color:white;transition:transform .55s;container-type:inline-size}
+.cover:before{content:"";position:absolute;width:140%;height:135%;top:14%;left:-10%;background:repeating-radial-gradient(ellipse 49% 66% at 47% 80%,transparent 0 2%,#e8dfff 2.2% 3.1%);transform:skewX(-20deg)}
+.cover b{position:absolute;left:7%;top:3%;font-size:12cqw;letter-spacing:-.07em}
+.piece:hover .record{transform:translateX(8%) rotate(45deg)}.piece:hover .cover{transform:rotate(-3deg)}
+.piece:hover h3,.pub h3 a:hover{color:var(--violet)}
+.inner{min-height:75vh;padding:70px 0 110px}
+.inner h1{font-size:clamp(64px,7.6vw,120px);letter-spacing:-.06em;margin:17px 0 28px;line-height:1}
+.intro{font-size:clamp(19px,1.7vw,25px);letter-spacing:-.025em;max-width:33em;margin-bottom:54px}
+.row,.pub,.cvrow{display:grid;border-top:1px solid var(--rule);grid-template-columns:24% 1fr;gap:18px;padding:36px 0 42px}
+.row h2,.note h2{font-size:clamp(27px,2.65vw,42px);line-height:1.12;margin-bottom:18px;letter-spacing:-.04em}
+.row p,.note p,.cvrow p{max-width:44em;line-height:1.7;margin:.65em 0}
+.row .meta,.pub .meta,.cvrow .meta{margin-top:6px}
+.row .links,.cvrow .links{margin-top:22px;gap:24px}
+.row .links a,.cvrow .links a{font-size:16px}
+.pub{grid-template-columns:20% 1fr;gap:24px}
+.pub h3{font-size:clamp(23px,2vw,32px);line-height:1.22;letter-spacing:-.023em;font-weight:500;max-width:34em}
+.pub summary{display:inline-block;cursor:pointer;font-size:14px;color:#525062}
+summary::-webkit-details-marker{display:none}
+.pub summary:before{content:"+ ";color:var(--violet)}details[open] summary:before{content:"− "}
+.pub summary:only-child:before{display:none}
+.pub h3+p{margin:14px 0 6px;font-size:16px}
+.pub details p{font-size:15px;margin:16px 0;line-height:1.7}
+.pub strong{color:var(--violet)}
+.pub .links{margin-top:13px;gap:20px}
+.pub .meta+div{margin-top:7px;font-size:16px;color:var(--sub);max-width:13em}
+.tabrow{margin:0 0 28px;gap:16px;flex-wrap:wrap}
+input{background:#fff;border:1px solid #cbc8dc;border-radius:12px;padding:14px 18px;width:min(100%,600px);font-size:16px}
+.tabrow span{color:var(--sub);font-size:15px}
+[hidden]{display:none!important}
+.cvrow h3{font-size:23px;letter-spacing:-.025em;margin-bottom:7px}
+.cvrow+.cvrow{padding-top:30px}
+.cvrow p{margin:5px 0 20px}
+.cvrow p:last-child{margin-bottom:0}
+.biglink{margin:-18px 0 50px}
+.showcase{display:grid;grid-template-columns:1fr 1fr;gap:6%;align-items:center;margin:44px 0 85px}
+.showcase h2{margin-bottom:18px}
+.showcase .art{aspect-ratio:1.65}
+.showcase .cover{top:14%;left:15%;background:#1c39cb}.showcase .record{top:13%}
+.showcase .alt .cover{background:#d84322}.showcase .alt .cover:before{transform:skewY(47deg);background:repeating-linear-gradient(68deg,#ffcf91 0 2%,transparent 2% 4%)}
+.showcase .cover b{font-size:15cqw}
+.score{position:absolute;background:#181626;color:white;padding:7px 15px;border-radius:24px;bottom:13%;right:12%;font:bold clamp(14px,1.35vw,20px)/1.5 var(--mono)}
+.bar.caption{margin:14px 0 0;font-size:14px;color:var(--sub);flex-wrap:wrap;gap:8px}
+.note{max-width:760px;border-top:1px solid var(--rule);padding:40px 0}
+.note .meta{margin-bottom:13px}
+footer{border-top:1px solid var(--rule);padding:34px 0 46px;justify-content:space-between;gap:25px;font-size:15px;flex-wrap:wrap}
+footer div{display:flex;gap:24px}footer span{color:var(--sub)}
+:lang(zh-CN) h2,:lang(zh-CN) h3{letter-spacing:-.02em}
+html[lang=zh-CN] .inner h1{letter-spacing:-.045em}
+html[lang=zh-CN] p{line-height:1.8;letter-spacing:.01em}
+html[lang=zh-CN] .hero p{max-width:24em}
+@media(min-width:1800px){.hero{min-height:730px}}
+@media(max-width:1050px){:root{--w:90%}nav{gap:17px;font-size:14px}.copy{width:54%}.hero{min-height:490px}.hero h1{font-size:10.7vw}.hero p{font-size:18px}.logo{font-size:20px}.lang{padding:7px 10px}.action{font-size:14px;padding:13px 19px}.hero .kicker{font-size:12px}.sculpt{width:49%}.pub{grid-template-columns:23% 1fr}.row{grid-template-columns:21% 1fr}}
+@media(max-width:860px){header{height:72px;gap:16px}.lang{margin-left:auto;border:none}#menu{display:grid;gap:6px;padding:12px 4px}#menu i{display:block;background:currentColor;width:25px;height:2px;transition:transform .2s}#menu[aria-expanded=true] i:first-child{transform:translateY(4px) rotate(45deg)}#menu[aria-expanded=true] i+i{transform:translateY(-4px) rotate(-45deg)}nav{display:none;position:absolute;top:100%;left:-5.55%;right:-5.55%;padding:14px 5vw 30px;background:#faf9ff;box-shadow:0 25px 32px #28195c13}nav.open{display:grid;gap:0}nav a{border-top:1px solid var(--rule);font-size:19px;padding:11px 0}nav a[aria-current]:after{display:none}.copy{padding:36px 0 56px}.hero{min-height:430px}.pair{gap:18px}.row,.cvrow{grid-template-columns:1fr;gap:14px}.showcase{grid-template-columns:1fr;gap:40px}.showcase figure{max-width:590px}.hero p{font-size:17px}.sculpt{right:-2%}.links{gap:10px}.inner{padding:46px 0 80px}}
+@media(max-width:680px){:root{--w:89%}body{font-size:16px}body:before{height:845px;background:radial-gradient(ellipse 80% 39% at 58% 66%,#e8dfff,transparent),linear-gradient(#faf9ff,#fdfdff)}.hero{display:block}.copy{width:100%;padding:40px 0 0}.hero h1{font-size:clamp(76px,20.5vw,116px);margin:17px 0 21px}.hero p{font-size:17px;max-width:29em}.hero .links{margin-top:24px}.action{padding:13px 18px}.sculpt{margin:14px auto 26px;position:relative;width:min(87%,365px);right:auto;top:0;transform:none}.sculpt img{transform:rotate(16deg)}.homeblock{padding:30px 0 45px}.bar{margin-bottom:23px}.bar h2{font-size:29px}.bar a{font-size:14px}.pair{grid-template-columns:1fr;gap:38px}.piece h3{font-size:23px;margin:18px 0 6px}.art{border-radius:14px}.pub{grid-template-columns:1fr;gap:14px;padding:25px 0}.pub .meta,.pub .meta+div{display:inline;margin-right:12px}.inner h1{font-size:clamp(44px,13vw,80px)}.intro{font-size:18px;margin-bottom:36px}.row,.cvrow{padding:26px 0;gap:10px}.pub .links{gap:12px}.pub .inline{font-size:14px}.kicker{font-size:12px}.biglink{margin:0 0 32px}.showcase{margin:25px 0 50px}footer{gap:20px}footer div{gap:18px}.score{padding:5px 12px}}
+.row>div,.pub>div,.cvrow>div,.showcase>*{min-width:0}
+.pub h3,.inner h1,.row h2,.cvrow h3{overflow-wrap:anywhere}
+@media(max-width:480px){
+.bar:not(.caption){align-items:baseline;flex-wrap:wrap;gap:8px}
+.bar h2{font-size:clamp(22px,6.6vw,29px)}
+.bar .plain{font-size:13px}
+.hero h1{font-size:20vw}
+.hero .action{padding:12px 14px}
+.hero .links{gap:8px}
+.inner h1{font-size:12.8vw}
+}
+@media(max-width:360px){.hero .action{padding:11px 10px;font-size:13px}.logo{gap:5px}.lang{padding:6px}.hero .action svg{width:15px}.hero .links{gap:6px}}
+@media(prefers-reduced-motion:no-preference){main{animation:appear .42s ease-out}@keyframes appear{from{opacity:0;translate:0 7px}}}
+</style></head>
+<body class="home">
+<header><a class="logo" href="#home" aria-label="Song Xu"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44" fill="#6a3af4"><g transform="rotate(-30 22 22)"><rect x="4" y="9" width="7" height="26" rx="3.5"/><rect x="14" y="2" width="7" height="40" rx="3.5"/><rect x="24" y="2" width="7" height="40" rx="3.5"/><rect x="34" y="9" width="7" height="26" rx="3.5"/></g></svg> Song Xu</a>
+<nav id="nav" aria-label="Main"></nav>
+<button class="lang" id="lang"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.4" ry="9.5"/><path d="M2.5 12h19"/></svg><span>中文</span></button>
+<button id="menu" aria-label="Menu" aria-expanded="false" aria-controls="nav"><i></i><i></i></button></header>
+<main id="main" tabindex="-1"><div class="wrap"><section class="hero"><div class="copy"><div class="kicker">Crop genomics</div><h1>Song Xu<span class="dot">.</span></h1><p>I’m a postdoctoral researcher at the Chinese Academy of Sciences. I study how multiple copies of genes shape traits in <strong>wheat and sugarcane</strong>.</p><div class="links"><a class="action" href="#research">Explore research</a><a class="action ghost" href="#cv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2.5h8L19 8v13.5H5v-19zM13.5 3v5H19M9 12h6M9 16h4"/></svg>View CV</a></div></div><figure class="sculpt" aria-hidden="true"><img src="helix.webp" width="1254" height="1254" alt=""></figure></section><section class="homeblock"><div class="bar"><h2>Selected work</h2><a class="plain" href="#projects">All projects</a></div><div class="pair"><a class="piece" href="#wega"><div class="art"><svg viewBox="0 0 600 310" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="g"><stop stop-color="#b89aff"/><stop offset=".46" stop-color="#e0e9ff"/><stop offset="1" stop-color="#9a64ff"/></linearGradient></defs><g fill="none" stroke="url(#g)" stroke-width="1.3"><path d="M-45 235C 94 211 167 24 302 190 S 495 235 659 -60" opacity="0.5"/><path d="M-45 236.94545454545454C 94 206.2 167 30.272727272727273 302 188.12727272727273 S 495 229.9090909090909 659 -55.4" opacity="0.509090909090909"/><path d="M-45 238.89090909090908C 94 201.4 167 36.54545454545455 302 186.25454545454545 S 495 224.8181818181818 659 -50.8" opacity="0.5181818181818182"/><path d="M-45 240.83636363636364C 94 196.6 167 42.81818181818181 302 184.38181818181818 S 495 219.72727272727272 659 -46.2" opacity="0.5272727272727272"/><path d="M-45 242.78181818181818C 94 191.8 167 49.09090909090909 302 182.5090909090909 S 495 214.63636363636363 659 -41.6" opacity="0.5363636363636364"/><path d="M-45 244.72727272727272C 94 187 167 55.36363636363636 302 180.63636363636363 S 495 209.54545454545453 659 -37" opacity="0.5454545454545454"/><path d="M-45 246.6727272727273C 94 182.2 167 61.63636363636363 302 178.76363636363635 S 495 204.45454545454547 659 -32.400000000000006" opacity="0.5545454545454546"/><path d="M-45 248.61818181818182C 94 177.4 167 67.9090909090909 302 176.8909090909091 S 495 199.36363636363637 659 -27.800000000000004" opacity="0.5636363636363636"/><path d="M-45 250.56363636363636C 94 172.6 167 74.18181818181819 302 175.01818181818183 S 495 194.27272727272728 659 -23.200000000000003" opacity="0.5727272727272728"/><path d="M-45 252.5090909090909C 94 167.8 167 80.45454545454545 302 173.14545454545456 S 495 189.1818181818182 659 -18.6" opacity="0.5818181818181818"/><path d="M-45 254.45454545454547C 94 163 167 86.72727272727272 302 171.27272727272728 S 495 184.0909090909091 659 -14" opacity="0.5909090909090909"/><path d="M-45 256.4C 94 158.2 167 93 302 169.4 S 495 179 659 -9.399999999999999" opacity="0.6"/><path d="M-45 258.3454545454546C 94 153.4 167 99.27272727272727 302 167.52727272727273 S 495 173.9090909090909 659 -4.800000000000004" opacity="0.6090909090909091"/><path d="M-45 260.2909090909091C 94 148.6 167 105.54545454545455 302 165.65454545454546 S 495 168.8181818181818 659 -0.20000000000000284" opacity="0.6181818181818182"/><path d="M-45 262.23636363636365C 94 143.8 167 111.81818181818181 302 163.78181818181818 S 495 163.72727272727275 659 4.3999999999999915" opacity="0.6272727272727272"/><path d="M-45 264.1818181818182C 94 139 167 118.09090909090908 302 161.9090909090909 S 495 158.63636363636363 659 9" opacity="0.6363636363636364"/><path d="M-45 266.1272727272727C 94 134.2 167 124.36363636363636 302 160.03636363636363 S 495 153.54545454545456 659 13.599999999999994" opacity="0.6454545454545455"/><path d="M-45 268.07272727272726C 94 129.4 167 130.63636363636363 302 158.16363636363636 S 495 148.45454545454544 659 18.200000000000003" opacity="0.6545454545454545"/><path d="M-45 270.0181818181818C 94 124.6 167 136.9090909090909 302 156.29090909090908 S 495 143.36363636363637 659 22.799999999999997" opacity="0.6636363636363636"/><path d="M-45 271.96363636363634C 94 119.8 167 143.1818181818182 302 154.4181818181818 S 495 138.27272727272725 659 27.400000000000006" opacity="0.6727272727272727"/><path d="M-45 273.90909090909093C 94 115 167 149.45454545454544 302 152.54545454545456 S 495 133.1818181818182 659 32" opacity="0.6818181818181819"/><path d="M-45 275.8545454545455C 94 110.19999999999999 167 155.72727272727272 302 150.6727272727273 S 495 128.0909090909091 659 36.60000000000001" opacity="0.6909090909090909"/><path d="M-45 277.8C 94 105.39999999999999 167 162 302 148.8 S 495 123 659 41.2" opacity="0.7"/><path d="M-45 279.74545454545455C 94 100.60000000000001 167 168.27272727272725 302 146.92727272727274 S 495 117.90909090909092 659 45.8" opacity="0.7090909090909091"/><path d="M-45 281.6909090909091C 94 95.80000000000001 167 174.54545454545453 302 145.05454545454546 S 495 112.81818181818183 659 50.39999999999999" opacity="0.7181818181818181"/><path d="M-45 283.6363636363636C 94 91 167 180.8181818181818 302 143.1818181818182 S 495 107.72727272727273 659 55" opacity="0.7272727272727273"/><path d="M-45 285.58181818181816C 94 86.2 167 187.0909090909091 302 141.3090909090909 S 495 102.63636363636363 659 59.599999999999994" opacity="0.7363636363636363"/><path d="M-45 287.5272727272727C 94 81.4 167 193.36363636363637 302 139.43636363636364 S 495 97.54545454545453 659 64.2" opacity="0.7454545454545455"/><path d="M-45 289.4727272727273C 94 76.60000000000002 167 199.63636363636363 302 137.56363636363636 S 495 92.45454545454547 659 68.79999999999998" opacity="0.7545454545454545"/><path d="M-45 291.41818181818184C 94 71.80000000000001 167 205.9090909090909 302 135.6909090909091 S 495 87.36363636363637 659 73.39999999999998" opacity="0.7636363636363637"/><path d="M-45 293.3636363636364C 94 67 167 212.18181818181816 302 133.8181818181818 S 495 82.27272727272728 659 78" opacity="0.7727272727272727"/><path d="M-45 295.3090909090909C 94 62.20000000000002 167 218.45454545454544 302 131.94545454545454 S 495 77.18181818181819 659 82.6" opacity="0.7818181818181817"/><path d="M-45 297.25454545454545C 94 57.400000000000006 167 224.72727272727272 302 130.07272727272726 S 495 72.0909090909091 659 87.19999999999999" opacity="0.7909090909090909"/><path d="M-45 299.2C 94 52.599999999999994 167 231 302 128.2 S 495 67 659 91.79999999999998" opacity="0.8"/><path d="M-45 301.1454545454545C 94 47.80000000000001 167 237.27272727272728 302 126.32727272727273 S 495 61.90909090909091 659 96.4" opacity="0.8090909090909091"/><path d="M-45 303.0909090909091C 94 43 167 243.54545454545453 302 124.45454545454545 S 495 56.81818181818181 659 101" opacity="0.8181818181818181"/><path d="M-45 305.0363636363636C 94 38.19999999999999 167 249.8181818181818 302 122.58181818181818 S 495 51.72727272727272 659 105.6" opacity="0.8272727272727273"/><path d="M-45 306.9818181818182C 94 33.400000000000006 167 256.0909090909091 302 120.7090909090909 S 495 46.636363636363626 659 110.19999999999999" opacity="0.8363636363636364"/><path d="M-45 308.92727272727274C 94 28.599999999999994 167 262.3636363636364 302 118.83636363636363 S 495 41.54545454545453 659 114.80000000000001" opacity="0.8454545454545455"/><path d="M-45 310.8727272727273C 94 23.799999999999983 167 268.6363636363636 302 116.96363636363637 S 495 36.45454545454544 659 119.4" opacity="0.8545454545454545"/><path d="M-45 312.8181818181818C 94 19 167 274.9090909090909 302 115.0909090909091 S 495 31.363636363636346 659 124" opacity="0.8636363636363636"/><path d="M-45 314.76363636363635C 94 14.199999999999989 167 281.1818181818182 302 113.21818181818182 S 495 26.272727272727252 659 128.6" opacity="0.8727272727272728"/><path d="M-45 316.70909090909095C 94 9.399999999999977 167 287.45454545454544 302 111.34545454545454 S 495 21.181818181818187 659 133.20000000000002" opacity="0.8818181818181818"/><path d="M-45 318.6545454545454C 94 4.599999999999994 167 293.72727272727275 302 109.47272727272727 S 495 16.090909090909093 659 137.8" opacity="0.8909090909090909"/><path d="M-45 320.6C 94 -0.20000000000001705 167 300 302 107.6 S 495 11 659 142.4" opacity="0.9"/><path d="M-45 322.54545454545456C 94 -5 167 306.2727272727273 302 105.72727272727272 S 495 5.9090909090909065 659 147" opacity="0.9090909090909092"/><path d="M-45 324.4909090909091C 94 -9.799999999999983 167 312.5454545454545 302 103.85454545454546 S 495 0.8181818181818414 659 151.6" opacity="0.9181818181818182"/><path d="M-45 326.43636363636364C 94 -14.599999999999994 167 318.8181818181818 302 101.98181818181818 S 495 -4.272727272727252 659 156.2" opacity="0.9272727272727272"/><path d="M-45 328.3818181818182C 94 -19.399999999999977 167 325.09090909090907 302 100.10909090909091 S 495 -9.363636363636346 659 160.79999999999998" opacity="0.9363636363636363"/><path d="M-45 330.3272727272727C 94 -24.19999999999999 167 331.3636363636364 302 98.23636363636363 S 495 -14.454545454545439 659 165.39999999999998" opacity="0.9454545454545454"/><path d="M-45 332.27272727272725C 94 -29 167 337.6363636363636 302 96.36363636363636 S 495 -19.545454545454533 659 170" opacity="0.9545454545454546"/><path d="M-45 334.21818181818185C 94 -33.79999999999998 167 343.9090909090909 302 94.4909090909091 S 495 -24.636363636363626 659 174.6" opacity="0.9636363636363636"/><path d="M-45 336.16363636363633C 94 -38.599999999999994 167 350.1818181818182 302 92.61818181818182 S 495 -29.727272727272748 659 179.2" opacity="0.9727272727272727"/><path d="M-45 338.1090909090909C 94 -43.400000000000006 167 356.45454545454544 302 90.74545454545455 S 495 -34.81818181818181 659 183.79999999999998" opacity="0.9818181818181818"/><path d="M-45 340.05454545454546C 94 -48.19999999999999 167 362.72727272727275 302 88.87272727272727 S 495 -39.909090909090935 659 188.4" opacity="0.990909090909091"/><path d="M-45 342C 94 -53 167 369 302 87 S 495 -45 659 193" opacity="1"/><path d="M0 260v0" opacity=".48"/><path d="M14 266.7317678784632v6.669932838867372" opacity=".48"/><path d="M28 267.27437941460545v12.125481006324431" opacity=".48"/><path d="M42 261.1289600644789v15.373361027297163" opacity=".48"/><path d="M56 253.9455800375366v15.822236256075223" opacity=".48"/><path d="M70 252.32860580269488v13.390380652775963" opacity=".48"/><path d="M84 257.76467601440856v8.520558520889939" opacity=".48"/><path d="M98 265.2558927897503v2.0994110744029477" opacity=".48"/><path d="M112 267.91486597298706v-4.703972998649082" opacity=".48"/><path d="M126 263.29694788193405v-10.650911760737907" opacity=".48"/><path d="M140 255.64783111288503v-14.658654987991278" opacity=".48"/><path d="M154 252.00007834759438v-15.99751888003207" opacity=".48"/><path d="M168 255.70741665599652v-14.423738495461677" opacity=".48"/><path d="M182 263.3613362946131v-10.22384966925158" opacity=".48"/><path d="M196 267.92485884555896v-4.162519862887502" opacity=".48"/><path d="M210 265.20230272125696v2.656673693839316" opacity=".48"/><path d="M224 257.6967734666795v8.992170654411888" opacity=".48"/><path d="M238 252.30882006496356v13.690476586344696" opacity=".48"/><path d="M252 253.9921020258266v15.896177973014654" opacity=".48"/><path d="M266 261.19901767730363v15.207686070068622" opacity=".48"/><path d="M280 267.30356200582105v11.750353565985815" opacity=".48"/><path d="M294 266.69324510828847v6.153651806033892" opacity=".48"/><path d="M308 259.92918952567675v-0.5634361117661985" opacity=".48"/><path d="M322 253.23023676659864v-7.177940061484847" opacity=".48"/><path d="M336 252.75537310394702v-12.485567226451705" opacity=".48"/><path d="M350 258.9411859992178v-15.519965886730857" opacity=".48"/><path d="M364 266.1004676038368v-15.72866762787021" opacity=".48"/><path d="M378 267.65100742723604v-13.073674436777434" opacity=".48"/><path d="M392 262.16724630646297v-8.038376942991356" opacity=".48"/><path d="M406 254.69092892629627v-1.5395442115334375" opacity=".48"/><path d="M420 252.0957470072571v5.2395910262030885" opacity=".48"/><path d="M434 256.7676988374155v11.06476178177842" opacity=".48"/><path d="M448 264.41141344993355v14.875387949693394" opacity=".48"/><path d="M462 267.99929488085814v15.977674537017199" opacity=".48"/><path d="M476 264.2326614889602v14.170929877508932" opacity=".48"/><path d="M490 256.5745386440308v9.784105262383074" opacity=".48"/><path d="M504 252.06576917245508v3.615903271931081" opacity=".48"/><path d="M518 254.85169493314402v-3.2106408057376403" opacity=".48"/><path d="M532 262.37094862967507v-9.452628325779266" opacity=".48"/><path d="M546 267.7103630902727v-13.97358997934237" opacity=".48"/><path d="M560 265.9609052838348v-15.950401056665537" opacity=".48"/><path d="M574 258.7310186495623v-15.023146528831774" opacity=".48"/><path d="M588 252.66782761667494v-11.36065023744491" opacity=".48"/><path d="M602 253.3458020589712v-5.6297373909147765" opacity=".48"/></g></svg></div><h3>WEGA</h3><p>Mapping gene expression across wheat tissues and stages.</p></a><a class="piece" href="#software"><div class="art vinylArt" aria-hidden="true"><div class="record"></div><div class="cover"><b>SleeveMark</b></div></div><h3>SleeveMark</h3><p>A browser extension for exploring album ratings as you listen.</p></a></div></section><section class="homeblock"><div class="bar"><h2>Selected papers</h2><a class="plain" href="#publications">All publications</a></div><article class="pub"><div><div class="meta">2025</div><div>The Plant Journal</div></div><div><h3><a class="" href="https://doi.org/10.1111/tpj.70532">Genome-wide association study reveals that TaODORANT1 negatively contributes to thousand grain weight by affecting starch synthesis in wheat</a></h3><p>The Plant Journal 124(2), e70532</p><details><summary>Authors (16)</summary><p>Feilong Guo†, Run Ding†, <strong>Song Xu</strong>†, Changbin Yin†, Jun Wei, Jiayu Dong, Yu Fang, Sitong Liu, Hao Jiang, Yi Han, Yue Yang, Yuting Ning, Hong Cao, Yu Li, Fei Lu, Yongxiu Liu. † Equal contribution.</p></details><div class="links"><a class="inline" href="https://doi.org/10.1111/tpj.70532">DOI 10.1111/tpj.70532</a><button class="plain cite" data-id="0">Copy citation</button></div></div></article><article class="pub"><div><div class="meta">2023</div><div>Nature Plants</div></div><div><h3><a class="" href="https://doi.org/10.1038/s41477-023-01367-3">Population genomics unravels the Holocene history of bread wheat and its relatives</a></h3><p>Nature Plants 9, 403–419</p><details><summary>Authors (19)</summary><p>Xuebo Zhao, Yafei Guo, Lipeng Kang, Changbin Yin, Aoyue Bi, Daxing Xu, Zhiliang Zhang, Jijin Zhang, Xiaohan Yang, Jun Xu, <strong>Song Xu</strong>, Xinyue Song, Ming Zhang, Yiwen Li, Philip Kear, Jing Wang, Zhiyong Liu, Xiangdong Fu, Fei Lu</p></details><div class="links"><a class="inline" href="https://doi.org/10.1038/s41477-023-01367-3">DOI 10.1038/s41477-023-01367-3</a><button class="plain cite" data-id="4">Copy citation</button></div></div></article></section></div></main>
+<footer><span>© 2026 Song Xu</span><div><a href="https://orcid.org/0000-0001-5735-9768">ORCID</a><a href="https://github.com/XscapeCn">GitHub</a><a href="https://sleevemark.songxu.net/">SleeveMark</a></div></footer>
+<noscript><div class="wrap"><a class="inline" href="Song-Xu-CV.pdf">Download academic CV and publication list (PDF)</a></div></noscript>
+<script>
+'use strict';
+const papers=[
+  [
+    "2025",
+    "Feilong Guo†, Run Ding†, **Song Xu**†, Changbin Yin†, Jun Wei, Jiayu Dong, Yu Fang, Sitong Liu, Hao Jiang, Yi Han, Yue Yang, Yuting Ning, Hong Cao, Yu Li, Fei Lu, Yongxiu Liu",
+    "Genome-wide association study reveals that TaODORANT1 negatively contributes to thousand grain weight by affecting starch synthesis in wheat",
+    "10.1111/tpj.70532",
+    "The Plant Journal",
+    "124(2), e70532"
+  ],
+  [
+    "2025",
+    "Kuocheng Shen, Botao Ye, Xuchang Yu, Peng Shen, Rui Yu, Changbin Yin, Xiaowan Xu, Jing Dong, Ziying Wang, He Wu, Yiming Zang, Jiaxin Li, Yanchun Peng, Dejun Han, Zhonghu He, Xueyong Zhang, Junming Li, Chenyang Hao, Zhiliang Zhang, Lipeng Kang, **Song Xu**, Fei Lu, Yuanfeng Hao, Tingting Wu, Jianhui Wu, Zifeng Guo",
+    "Dissection of genomic drivers of spike morphology changes in wheat by high-throughput phenotyping",
+    "10.1016/j.celrep.2025.116120",
+    "Cell Reports",
+    "44(8), 116120"
+  ],
+  [
+    "2024",
+    "Zhiliang Zhang, Jijin Zhang, Lipeng Kang, Xuebing Qiu, **Song Xu**, Jun Xu, Yafei Guo, Zelin Niu, Beirui Niu, Aoyue Bi, Xuebo Zhao, Daxing Xu, Jing Wang, Changbin Yin, Fei Lu",
+    "Structural variation discovery in wheat using PacBio high-fidelity sequencing",
+    "10.1111/tpj.17011",
+    "The Plant Journal",
+    "120(2), 687–698"
+  ],
+  [
+    "2023",
+    "Yangyang Liu, Jun Chen, Changbin Yin, Ziying Wang, He Wu, Kuocheng Shen, Zhiliang Zhang, Lipeng Kang, **Song Xu**, Aoyue Bi, Xuebo Zhao, Daxing Xu, Zhonghu He, Xueyong Zhang, Chenyang Hao, Jianhui Wu, Yan Gong, Xuchang Yu, Zhiwen Sun, Botao Ye, Danni Liu, Lili Zhang, Liping Shen, Yuanfeng Hao, Youzhi Ma, Fei Lu, Zifeng Guo",
+    "A high-resolution genotype–phenotype map identifies the TaSPL17 controlling grain number and size in wheat",
+    "10.1186/s13059-023-03044-2",
+    "Genome Biology",
+    "24, 196"
+  ],
+  [
+    "2023",
+    "Xuebo Zhao, Yafei Guo, Lipeng Kang, Changbin Yin, Aoyue Bi, Daxing Xu, Zhiliang Zhang, Jijin Zhang, Xiaohan Yang, Jun Xu, **Song Xu**, Xinyue Song, Ming Zhang, Yiwen Li, Philip Kear, Jing Wang, Zhiyong Liu, Xiangdong Fu, Fei Lu",
+    "Population genomics unravels the Holocene history of bread wheat and its relatives",
+    "10.1038/s41477-023-01367-3",
+    "Nature Plants",
+    "9, 403–419"
+  ],
+  [
+    "2022",
+    "Jing Wang, Jun Xu, Xiaohan Yang, **Song Xu**, Ming Zhang, Fei Lu",
+    "Boosting the power of transcriptomics by developing an efficient gene expression profiling approach",
+    "10.1111/pbi.13706",
+    "Plant Biotechnology Journal",
+    "20(1), 201–210"
+  ]
+],site='https://sleevemark.songxu.net/',gh='https://github.com/XscapeCn/',pdf='Song-Xu-CV.pdf';
+const q=s=>document.querySelector(s);
+let zh=false;
+try{zh=localStorage.getItem('sx-language')==='zh'}catch{}
+const t=(en,cn)=>zh?cn:en;
+const pages={home:['Home','首页'],research:['Research','研究'],publications:['Publications','论文'],projects:['Projects','项目'],software:['Software','软件'],cv:['CV','简历'],notes:['Notes','随笔']};
+const go=(url,text,cls='inline')=>'<a class="'+cls+'" href="'+url+'">'+text+'</a>';
+const icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2.5h8L19 8v13.5H5v-19zM13.5 3v5H19M9 12h6M9 16h4"/></svg>';
+const title=(s,detail='',cap='Song Xu')=>'<div class="kicker">'+cap+'</div><h1>'+s+'<span class="dot">.</span></h1>'+(detail?'<p class="intro">'+detail+'</p>':'');
+const row=(tag,name,body,links='')=>'<section class="row"><div class="meta">'+tag+'</div><div><h2>'+name+'</h2><p>'+body+'</p>'+(links?'<div class="links">'+links+'</div>':'')+'</div></section>';
+const section=(name,url,label,body)=>'<section class="homeblock"><div class="bar"><h2>'+name+'</h2>'+go(url,label,'plain')+'</div>'+body+'</section>';
+function strands(){
+ let out='<svg viewBox="0 0 600 310" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="g"><stop stop-color="#b89aff"/><stop offset=".46" stop-color="#e0e9ff"/><stop offset="1" stop-color="#9a64ff"/></linearGradient></defs><g fill="none" stroke="url(#g)" stroke-width="1.3">';
+ for(let i=0;i<56;i++){
+ const f=i/55;
+ out+='<path d="M-45 '+(235+f*107)+'C 94 '+(211-f*264)+' 167 '+(24+f*345)+' 302 '+(190-f*103)+' S 495 '+(235-280*f)+' 659 '+(-60+f*253)+'" opacity="'+(.5+f*.5)+'"/>';
+ }
+ for(let i=0;i<44;i++)out+='<path d="M'+(i*14)+' '+(260+8*Math.sin(i))+'v'+(Math.sin(i*.43)*16)+'" opacity=".48"/>';
+ return out+'</g></svg>'
+}
+const disc=(name)=>'<div class="record"></div><div class="cover"><b>'+name+'</b></div>';
+function pub(p,i){
+ const [year,authors,name,doi,journal,vol]=p;
+ return '<article class="pub"><div><div class="meta">'+year+'</div><div>'+journal+'</div></div><div><h3>'+go("https://doi.org/"+doi,name,'')+'</h3><p>'+journal+' '+vol+'</p><details><summary>'+t('Authors','作者')+' ('+authors.split(', ').length+')</summary><p>'+authors.replace('**Song Xu**','<strong>Song Xu</strong>')+(i===0?t('. † Equal contribution.','。† 共同贡献。'):'')+'</p></details><div class="links">'+go('https://doi.org/'+doi,'DOI '+doi)+'<button class="plain cite" data-id="'+i+'">'+t('Copy citation','复制引文')+'</button></div></div></article>'
+}
+function home(){
+return '<div class="wrap"><section class="hero"><div class="copy"><div class="kicker">'+t('Crop genomics','作物基因组学')+'</div><h1>Song Xu<span class="dot">.</span></h1><p>'+t('I’m a postdoctoral researcher at the Chinese Academy of Sciences. I study how multiple copies of genes shape traits in <strong>wheat and sugarcane</strong>.','我在中国科学院遗传与发育生物学研究所从事博士后研究，关注小麦与甘蔗中多个基因拷贝如何共同影响作物性状。')+'</p><div class="links">'+go('#research',t('Explore research','探索研究'),'action')+go('#cv',icon+t('View CV','学术简历'),'action ghost')+'</div></div><figure class="sculpt" aria-hidden="true"><img src="helix.webp" width="1254" height="1254" alt=""></figure></section>'+
+section(t('Selected work','精选项目'),'#projects',t('All projects','全部项目'),'<div class="pair"><a class="piece" href="#wega"><div class="art">'+strands()+'</div><h3>WEGA</h3><p>'+t('Mapping gene expression across wheat tissues and stages.','追踪不同组织与发育时期的小麦基因表达。')+'</p></a><a class="piece" href="#software"><div class="art vinylArt" aria-hidden="true">'+disc('SleeveMark')+'</div><h3>SleeveMark</h3><p>'+t('A browser extension for exploring album ratings as you listen.','在听歌的同时查看专辑评分。')+'</p></a></div>')+
+section(t('Selected papers','代表论文'),'#publications',t('All publications','全部论文'),pub(papers[0],0)+pub(papers[4],4))+'</div>'
+}
+function research(){
+return title(t('Research','研究'),t('A mutation may affect one copy of a gene while other copies remain intact. What does that mean for the whole plant?','一个突变可能只改变某个基因的一个拷贝。当其他拷贝依然完整时，植株的性状会怎样变化？'))+
+row(t('Sugarcane','甘蔗'),t('How do extra gene copies buffer mutations?','多份基因拷贝如何缓冲突变的影响？'),t('Modern sugarcane carries many copies of each chromosome. In my doctoral research, I assembled a genome for the hybrid cultivar GT42 that distinguishes its chromosome copies. I use their ancestry and expression to ask when one copy can compensate for a change in another.','现代甘蔗的每条染色体都有多个拷贝。博士期间，我组装了杂交品种 GT42 的单倍型分辨基因组，结合各拷贝的祖源及表达水平，研究一个基因拷贝在什么条件下能够补偿另一个拷贝的功能变化。'),go('#cv',t('Doctoral work','博士研究')))+
+row(t('Wheat · VMap4','小麦 · VMap4'),t('Which associations hold across wheat populations?','哪些性状关联能在不同小麦群体中复现？'),t('A grain trait can have the same name in two collections and still be measured differently. I align trait definitions across the WAP and Watkins panels, then compare associations between genetic variants and field measurements.','即使性状名称相同，不同种质群体也可能采用不同的测量方法。我先统一 WAP 与 Watkins 群体的性状定义，再比较遗传变异与田间表型之间的关联。'),go('#publications',t('Wheat publications','小麦相关论文')))+
+row('WEGA',t('When and where does a variant affect expression?','遗传变异在何时、何处影响表达？'),t('The same stretch of DNA can influence gene expression in a leaf but have little effect in a developing grain. I map these effects across tissues and developmental stages, then compare them with loci associated with agronomic traits.','同一段 DNA 的变异可能影响叶片中的基因表达，却在发育中的籽粒里作用很小。我在不同组织和发育阶段定位表达调控位点，再与农艺性状关联位点进行比较。'),go('#wega',t('Explore WEGA','了解 WEGA')))
+}
+function wega(){return title('WEGA',t('Wheat Expression Genotype Atlas','小麦基因表达与基因型图谱'),t('Research project','研究项目'))+
+'<div class="art" style="aspect-ratio:3;margin-bottom:48px">'+strands()+'</div>'+
+row(t('Question','研究问题'),t('One genome, many tissues','同一个基因组，不同的组织'),t('A genetic association measured in a single tissue leaves an important question open. Does the same variant matter elsewhere in the plant? WEGA brings measurements across development together so we can compare the direction and size of each effect.','在一种组织里发现遗传关联后，还要问同一变异在植株其他部位是否也起作用。WEGA 汇集不同发育时期的表达数据，用来比较调控效应的方向与大小。'))+
+row(t('Analysis','分析方法'),t('Connecting regulation to traits','从表达调控到农艺性状'),t('I map local expression quantitative trait loci (cis-eQTLs) and compare their positions with signals from genome-wide association studies. Where the signals overlap, the relevant tissue can help narrow the list of candidate genes for a trait.','我定位顺式表达数量性状位点（cis-eQTL），并将其与全基因组关联分析的信号比较。若两种信号重合，相关组织的表达信息有助于缩小候选基因范围。'),go('#projects',t('Related software','相关工具'))+go('https://doi.org/10.1111/pbi.13706',t('Expression profiling paper','表达定量方法论文')))}
+function publications(){return title(t('Publications','论文'),t('Papers on wheat genetics, genome variation and gene expression.','小麦遗传学、基因组变异与基因表达领域的论文。'))+'<div class="tabrow"><input type="search" id="search" aria-label="'+t('Search publications','搜索论文')+'" placeholder="'+t('Search by title, author, year or DOI','按英文标题、作者、年份或 DOI 检索')+'"><span id="count" aria-live="polite"></span></div><div id="results">'+papers.map(pub).join('')+'</div>'}
+function projects(){return title(t('Projects','项目'),t('Research resources and code for working with crop genomes.','作物基因组研究项目与公开工具。'))+
+row(t('Atlas','图谱'),'WEGA',t('A research atlas of regulatory variation in wheat across tissues and developmental stages.','整合不同组织与发育时期的小麦表达调控研究图谱。'),go('#wega',t('Project overview','项目介绍')))+
+row(t('Assembly','基因组组装'),'PLAS',t('Genome assembly software built around pairs of minimizers. I developed its core algorithms and code.','基于 minimizer 对的基因组组装软件。我负责核心代码的开发。'),go(gh+'PLAS','GitHub · PLAS'))+
+row(t('Expression','表达谱'),'SiPAS-Profiler',t('A pipeline for measuring gene expression with the SiPAS profiling method.','配合 SiPAS 方法进行基因表达定量的分析流程。'),go(gh+'SiPAS-Profiler','GitHub · SiPAS-Profiler')+go('https://doi.org/10.1111/pbi.13706',t('Methods paper','方法论文')))+
+row(t('Database tools','数据库工具'),'Legendary Wheat',t('Java command-line tools for querying the lab’s germplasm database. Database access depends on lab permissions.','用于查询实验室种质数据库的 Java 命令行工具。数据库访问需相应权限。'),go(gh+'legendary-wheat','GitHub · legendary-wheat'))+
+row(t('Networks','共表达网络'),'SONA',t('Code for exploring co-expression networks.','用于研究基因共表达网络的代码。'),go(gh+'SONA','GitHub · SONA'))+
+row(t('Music','音乐'),'SleeveMark',t('An album rating companion for web music players.','在音乐平台网页中查看专辑评分的浏览器扩展。'),go('#software',t('Try the demo','试用演示'))+go(site,'SleeveMark'))}
+function software(){return title(t('Software','软件'),t('Tools for listening to records and working with genomes.','听唱片时用的小工具，以及研究基因组的软件。'))+
+'<section class="showcase"><div><div class="meta">Chrome · v0.5.1</div><h2 style="margin-top:14px">SleeveMark</h2><p>'+t('See saved Rate Your Music scores next to albums in the web players for Spotify, QQ Music and NetEase Cloud Music. Choose a record in the demo, then select its score to visit the album on RYM.','在 Spotify、QQ 音乐和网易云音乐网页版中查看本地保存的 Rate Your Music 评分。可以在演示里切换唱片，点击分数打开 RYM 专辑页。')+'</p><div class="links">'+go(site,t('Open SleeveMark','打开 SleeveMark'),'action')+go(gh+'sleevemark','GitHub','action ghost')+'</div></div><figure><div class="art vinylArt" id="demo">'+disc('Fever')+'<a class="score" href="https://rateyourmusic.com/release/album/kylie/fever/" rel="noreferrer" target="_blank">RYM 3.73</a></div><figcaption class="bar caption"><span id="album" aria-live="polite">Kylie Minogue · Fever</span><button class="plain" id="swap">'+t('Switch album','切换唱片')+'</button></figcaption></figure></section>'+
+row(t('Demo data','示例数据'),t('Two records, stored locally','两张专辑，本地保存'),t('The demo uses two historical community averages. You can save or import your own records in the extension. It does not fetch live ratings.','演示展示两条历史社区均分。安装后可自行保存或导入专辑数据，扩展不会自动抓取实时分数。'),go(site+'privacy.html',t('Privacy','隐私说明'))+go(site+'#install',t('Installation','安装指南')))+
+row(t('Research','科研软件'),t('Genomics software','基因组学工具'),t('PLAS for genome assembly, SiPAS-Profiler for expression profiling, and SONA for co-expression analysis.','PLAS 用于组装基因组，SiPAS-Profiler 用于表达定量，SONA 用于分析共表达网络。'),go('#projects',t('Browse projects','查看项目')))}
+const cvline=(tag,items)=>'<section class="cvrow"><div class="meta">'+tag+'</div><div>'+items.map(([a,b])=>'<h3>'+a+'</h3><p>'+b+'</p>').join('')+'</div></section>';
+function cv(){return title(t('Academic CV','学术简历'),'Song Xu, PhD',t('Crop genomics','作物基因组学'))+
+'<div class="biglink"><a class="action" href="'+pdf+'" download="Song-Xu-CV.pdf">'+icon+t('Download CV · PDF','下载英文简历 · PDF')+'</a></div>'+
+cvline(t('Appointment','工作经历'),[[t('Postdoctoral Researcher','博士后'),t('July 2026 – present · Institute of Genetics and Developmental Biology, Chinese Academy of Sciences. Fei Lu’s research group.','2026 年 7 月至今 · 中国科学院遗传与发育生物学研究所，鲁非研究组。')]])+
+cvline(t('Education','教育背景'),[[t('PhD in Genetics','遗传学博士'),t('2019 – 2026 · University of Chinese Academy of Sciences. Dissertation on the genomic basis of polyploid vigor in sugarcane.','2019 – 2026 · 中国科学院大学。博士研究聚焦甘蔗多倍体优势的基因组基础。')],[t('BS in Agriculture','农学学士'),t('2015 – 2019 · College of Tropical Crops, Hainan University.','2015 – 2019 · 海南大学热带作物学院。')]])+
+cvline(t('Research','研究方向'),[[t('Polyploidy and gene regulation','多倍体与基因调控'),t('Sugarcane genome assembly, wheat population genetics and the Wheat Expression Genotype Atlas.','甘蔗基因组组装、小麦群体遗传学和小麦基因表达与基因型图谱。')+' '+go('#research',t('Research overview','研究概览'))]])+
+cvline(t('Academic software','学术软件'),[['PLAS · 2025',t('Genome assembly using minimizer pairs. Core code development.','基于 minimizer 对的基因组组装软件，负责核心代码开发。')],['LinCat & FunCat · 2023',t('Collaborative tools for predicting variant effects using machine learning and multi-omics annotations.','合作开发的变异效应预测工具，使用机器学习和多组学注释。')]])+
+cvline(t('Publications','论文'),[[t('Journal articles','期刊论文'),go('#publications',t('Read papers and export citations','查看论文与复制引文'))+'　'+go('https://orcid.org/0000-0001-5735-9768','ORCID')]])}
+function notes(){return title(t('Notes','随笔'),t('Short observations on research, listening and how to keep a notebook.','关于研究、听歌和记录的几则短札。'))+[
+[t('Research','研究'),t('What counts as the same trait?','什么才算同一个性状？'),t('Two wheat datasets can both have a column called grain weight. One records the weight of a thousand kernels. The other reports the total weight of grain from a single spike. The units might even match.','两份小麦数据表里都可能有一列叫“粒重”。一份记录一千粒籽粒的重量，另一份记录一穗里全部籽粒的重量。它们甚至可以用同一个单位。'),t('Before comparing the genetic signals, try writing the denominator next to every measurement. A few words in the column heading can change the question being asked.','比较遗传信号之前，先把每个测量值的分母写进列名。多写几个字，研究问题就清楚了。')],
+[t('Music','音乐'),t('A score needs a date','给评分标上日期'),t('A record stays the same while the audience changes. An album average saved three years ago belongs to a particular group of listeners at a particular moment.','唱片没有变，听它的人却在变。三年前存下的专辑均分，记录的是当时那群听众的判断。'),t('Take Kylie Minogue’s Fever. The 3.73 in the SleeveMark demo comes from a 2023 snapshot. The date makes that small number much more useful.','以 Kylie Minogue 的《Fever》为例，SleeveMark 示例里的 3.73 来自 2023 年的记录。标上时间，这个数字就多了一层含义。')+' '+go('#software',t('Try SleeveMark','体验 SleeveMark'))],
+[t('Notebook','手记'),t('A question worth keeping','留一个问题'),t('At the end of a day of analysis, one useful line to leave for tomorrow is a question. Which sample changed the estimate? Would the signal survive a different way of grouping the plants?','做完一天分析，可以留一个问题给明天。是哪个样本改变了估计值？换一种材料分组方式，信号还在吗？'),t('A log of commands tells you how to run an analysis again. A question tells you why you might want to.','命令记录告诉你怎样再跑一次分析。问题提醒你为什么值得再跑一次。')]
+].map(([a,b,c,d])=>'<article class="note"><div class="meta">'+a+'</div><h2>'+b+'</h2><p>'+c+'</p><p>'+d+'</p></article>').join('')}
+const views={home,research,wega,publications,projects,software,cv,notes};
+function closeNav(){q('#menu').setAttribute('aria-expanded','false');q('#nav').classList.remove('open')}
+function render(){
+ const hash=location.hash.slice(1),k=Object.prototype.hasOwnProperty.call(views,hash)?hash:'home',n=k==='wega'?'research':k;
+ document.body.className=k;document.documentElement.lang=zh?'zh-CN':'en';q('#lang span').textContent=zh?'EN':'中文';
+ document.title=(k==='home'?'Song Xu — '+t('Crop genomics','作物基因组学'):(k==='wega'?'WEGA':t(...pages[k]))+' · Song Xu');
+ q('#menu').setAttribute('aria-label',t('Menu','导航菜单'));
+ q('#nav').setAttribute('aria-label',t('Main','主导航'));
+ q('#nav').innerHTML=Object.entries(pages).map(([id,words])=>'<a href="#'+id+'" '+(id===n?'aria-current="page"':'')+'>'+t(...words)+'</a>').join('');
+ q('#main').innerHTML=k==='home'?home():'<div class="wrap inner">'+views[k]()+'</div>';
+ closeNav();window.scrollTo(0,0);
+ if(k==='publications'){
+  const search=()=>{let term=q('#search').value.trim().toLowerCase(),count=0;document.querySelectorAll('.pub').forEach((el,i)=>{el.hidden=!papers[i].join(' ').replace(/[*†]/g,'').toLowerCase().includes(term.replace(/^https?:\/\/doi\.org\//,''));if(!el.hidden)count++});q('#count').textContent=count?(zh?count+' 篇论文':count+(count===1?' paper':' papers')):t('No matches','没有匹配的论文')};
+  q('#search').oninput=search;search();
+ }
+ if(k==='home'||k==='publications')document.querySelectorAll('.cite').forEach(b=>b.onclick=async()=>{
+   const [year,a,name,doi,j,vol]=papers[+b.dataset.id],str=a.replaceAll('**','').replaceAll('†','')+' ('+year+'). '+name+'. '+j+' '+vol+'. https://doi.org/'+doi;
+   try{await navigator.clipboard.writeText(str);b.textContent=t('Copied','已复制');setTimeout(()=>b.textContent=t('Copy citation','复制引文'),2000)}catch{window.prompt(t('Copy this citation','复制引文'),str)}
+  })
+ if(k==='software')q('#swap').onclick=()=>{let alt=q('#demo').classList.toggle('alt');q('.cover b').textContent=alt?'The Mix':'Fever';q('#album').textContent=alt?'Kraftwerk · The Mix':'Kylie Minogue · Fever';q('.score').textContent=alt?'RYM 3.47':'RYM 3.73';q('.score').href='https://rateyourmusic.com/release/album/'+(alt?'kraftwerk/the-mix/':'kylie/fever/')}
+}
+q('#menu').onclick=()=>q('#menu').setAttribute('aria-expanded',q('#nav').classList.toggle('open'));
+q('#lang').onclick=()=>{zh=!zh;try{localStorage.setItem('sx-language',zh?'zh':'en')}catch{}render()};
+document.addEventListener('click',e=>{if(!e.target.closest('#menu'))closeNav()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeNav()});
+window.addEventListener('hashchange',()=>{render();q('#main').focus({preventScroll:true})});render()
+</script></body></html>
