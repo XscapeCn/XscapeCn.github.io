@@ -112,6 +112,17 @@ input{background:#fff;border:1px solid #cbc8dc;border-radius:12px;padding:14px 1
 .showcase .alt .cover{background:#d84322}.showcase .alt .cover:before{transform:skewY(47deg);background:repeating-linear-gradient(68deg,#ffcf91 0 2%,transparent 2% 4%)}
 .showcase .cover b{font-size:15cqw}
 .score{position:absolute;background:#181626;color:white;padding:7px 15px;border-radius:24px;bottom:13%;right:12%;font:bold clamp(14px,1.35vw,20px)/1.5 var(--mono)}
+.evoArt{background:radial-gradient(circle at 50% 44%,#4632b3 0%,#231861 48%,#110d30 100%);display:block}
+.evoArt svg{width:100%;height:100%;display:block;transition:transform .55s}
+.evoArt:hover svg{transform:scale(1.045)}
+.evoArt .evo-ring{transform-origin:300px 180px;transition:transform .7s}
+.evoArt:hover .evo-ring{transform:rotate(12deg)}
+.evoArt .evo-organ{transition:opacity .35s}
+.evoArt:not(.s1):not(.s2) .o-shell,.evoArt:not(.s1):not(.s2) .o-fang,.evoArt:not(.s1):not(.s2) .o-lamp,.evoArt:not(.s1):not(.s2) .o-tent{opacity:0}
+.evoArt.s1 .o-lamp,.evoArt.s1 .o-tent,.evoArt.s1 .o-spore{opacity:0}
+.evoArt.s2 .o-shell{opacity:0}
+.evoScore{position:absolute;background:#181626;color:#d6fffa;padding:7px 15px;border-radius:24px;bottom:13%;right:12%;font:bold clamp(13px,1.2vw,18px)/1.5 var(--mono);border:1px solid rgba(130,235,255,.28)}
+.evoArt .evo-tag{position:absolute;top:11%;left:7%;font:600 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:#d9ccff;opacity:.85}
 .bar.caption{margin:14px 0 0;font-size:14px;color:var(--sub);flex-wrap:wrap;gap:8px}
 .note{max-width:760px;border-top:1px solid var(--rule);padding:40px 0}
 .note .meta{margin-bottom:13px}
@@ -198,7 +209,7 @@ const papers=[
     "Plant Biotechnology Journal",
     "20(1), 201–210"
   ]
-],site='https://sleevemark.songxu.net/',gh='https://github.com/XscapeCn/',pdf='Song-Xu-CV.pdf';
+],site='https://sleevemark.songxu.net/',evoSite='evogame/',gh='https://github.com/XscapeCn/',pdf='Song-Xu-CV.pdf';
 const q=s=>document.querySelector(s);
 let zh=false;
 try{zh=localStorage.getItem('sx-language')==='zh'}catch{}
@@ -219,6 +230,31 @@ function strands(){
  return out+'</g></svg>'
 }
 const disc=(name)=>'<div class="record"></div><div class="cover"><b>'+name+'</b></div>';
+function evoVisual(){
+ return '<svg viewBox="0 0 600 364" preserveAspectRatio="xMidYMid slice" aria-hidden="true">'+
+ '<defs><radialGradient id="evoGlow" cx="50%" cy="50%" r="50%"><stop stop-color="#6df8e6" stop-opacity=".42"/><stop offset=".55" stop-color="#7c5cff" stop-opacity=".18"/><stop offset="1" stop-color="#110d30" stop-opacity="0"/></radialGradient>'+
+ '<radialGradient id="evoBody" cx="38%" cy="35%" r="65%"><stop stop-color="#a8fff1"/><stop offset=".6" stop-color="#48c9c2"/><stop offset="1" stop-color="#2e6796"/></radialGradient></defs>'+
+ '<circle cx="300" cy="180" r="142" fill="url(#evoGlow)"/>'+
+ '<g class="evo-ring" fill="none" stroke="#c8baff" stroke-opacity=".22" stroke-width="1.2">'+
+ '<circle cx="300" cy="180" r="94" stroke-dasharray="4 6"/>'+
+ '<circle cx="300" cy="180" r="128"/>'+
+ '<circle cx="300" cy="180" r="160" stroke-opacity=".11"/>'+
+ '</g>'+
+ '<g class="evo-organ o-spore" fill="#a8ffe8" fill-opacity=".65"><circle cx="152" cy="112" r="4"/><circle cx="448" cy="136" r="5"/><circle cx="188" cy="252" r="3.5"/><circle cx="412" cy="264" r="4.5"/><circle cx="122" cy="196" r="2.8"/><circle cx="476" cy="212" r="3.2"/></g>'+
+ '<g class="evo-organ o-tent" fill="none" stroke="#ff92cc" stroke-width="6.5" stroke-linecap="round">'+
+ '<path d="M250 182 Q212 162 184 192"/><path d="M254 202 Q212 222 192 250"/><path d="M350 182 Q388 162 416 192"/><path d="M346 202 Q388 222 408 250"/>'+
+ '</g>'+
+ '<g fill="none" stroke="#8fffe8" stroke-opacity=".85" stroke-width="4.5" stroke-linecap="round">'+
+ '<path d="M284 234 Q270 264 282 288 Q290 302 276 318"/>'+
+ '<path d="M316 234 Q332 260 318 286 Q310 300 326 316"/>'+
+ '</g>'+
+ '<path d="M242 180 C242 142 268 118 300 118 C332 118 358 142 358 180 C358 214 334 240 300 240 C266 240 242 214 242 180 Z" fill="url(#evoBody)" stroke="#e9fffc" stroke-opacity=".75" stroke-width="3"/>'+
+ '<g class="evo-organ o-shell"><path d="M238 182 A62 62 0 0 1 362 182" fill="rgba(242,193,107,.28)" stroke="#f7ca72" stroke-width="8" stroke-linecap="round"/><path d="M276 126 L282 166 M324 126 L318 166 M300 120 L300 162" stroke="#ffe7b0" stroke-opacity=".72" stroke-width="2.5"/></g>'+
+ '<g class="evo-organ o-fang" fill="#fff7f8" stroke="#ff5d73" stroke-width="2"><polygon points="274,132 282,102 290,132"/><polygon points="292,126 300,92 308,126"/><polygon points="310,132 318,102 326,132"/></g>'+
+ '<g class="evo-organ o-lamp"><path d="M300 118 Q314 82 338 80" fill="none" stroke="#ffe89c" stroke-width="3.5" stroke-linecap="round"/><circle cx="342" cy="80" r="9" fill="#fff6a8"/><circle cx="342" cy="80" r="20" fill="#ffe066" fill-opacity=".28"/></g>'+
+ '<g><circle cx="282" cy="170" r="10.5" fill="#fff"/><circle cx="318" cy="170" r="10.5" fill="#fff"/><circle cx="282" cy="168" r="5.8" fill="#151323"/><circle cx="318" cy="168" r="5.8" fill="#151323"/><circle cx="280" cy="165" r="2.1" fill="#fff"/><circle cx="316" cy="165" r="2.1" fill="#fff"/></g>'+
+ '</svg>';
+}
 function pub(p,i){
  const [year,authors,name,doi,journal,vol]=p;
  return '<article class="pub"><div><div class="meta">'+year+'</div><div>'+journal+'</div></div><div><h3>'+go("https://doi.org/"+doi,name,'')+'</h3><p>'+journal+' '+vol+'</p><details><summary>'+t('Authors','作者')+' ('+authors.split(', ').length+')</summary><p>'+authors.replace('**Song Xu**','<strong>Song Xu</strong>')+(i===0?t('. † Equal contribution.','。† 共同贡献。'):'')+'</p></details><div class="links">'+go('https://doi.org/'+doi,'DOI '+doi)+'<button class="plain cite" data-id="'+i+'">'+t('Copy citation','复制引文')+'</button></div></div></article>'
@@ -248,6 +284,7 @@ row(t('Networks','共表达网络'),'SONA',t('Code for exploring co-expression n
 row(t('Music','音乐'),'SleeveMark',t('An album rating companion for web music players.','在音乐平台网页中查看专辑评分的浏览器扩展。'),go('#software',t('Try the demo','试用演示'))+go(site,'SleeveMark'))}
 function software(){return title(t('Software','软件'),t('Tools for listening to records and working with genomes.','听唱片时用的小工具，以及研究基因组的软件。'))+
 '<section class="showcase"><div><div class="meta">Chrome · v0.5.1</div><h2 style="margin-top:14px">SleeveMark</h2><p>'+t('See saved Rate Your Music scores next to albums in the web players for Spotify, QQ Music and NetEase Cloud Music. Choose a record in the demo, then select its score to visit the album on RYM.','在 Spotify、QQ 音乐和网易云音乐网页版中查看本地保存的 Rate Your Music 评分。可以在演示里切换唱片，点击分数打开 RYM 专辑页。')+'</p><div class="links">'+go(site,t('Open SleeveMark','打开 SleeveMark'),'action')+go(gh+'sleevemark','GitHub','action ghost')+'</div></div><figure><div class="art vinylArt" id="demo">'+disc('Fever')+'<a class="score" href="https://rateyourmusic.com/release/album/kylie/fever/" rel="noreferrer" target="_blank">RYM 3.73</a></div><figcaption class="bar caption"><span id="album" aria-live="polite">Kylie Minogue · Fever</span><button class="plain" id="swap">'+t('Switch album','切换唱片')+'</button></figcaption></figure></section>'+
+'<section class="showcase"><div><div class="meta">'+t('Web game · HTML5','网页小游戏 · HTML5')+'</div><h2 style="margin-top:14px">'+t('Give It a Billion Years','给你十亿年')+'</h2><p>'+t('A 60-second vertical evolution roguelite. Slide through mutation gates, five geological epochs, and environmental reversals where yesterday’s advantage becomes tomorrow’s trap.','一款 60 秒一局的竖屏进化肉鸽小游戏。单指滑动穿过突变之门，经历五个地质纪元与环境反转——前期让你统治海洋的优势，可能在下一纪元变成致命软肋。')+'</p><div class="links">'+go(evoSite,t('Play game','开始游玩'),'action')+'</div></div><figure><a class="piece" href="'+evoSite+'" aria-label="'+t('Play Give It a Billion Years','开始游玩《给你十亿年》')+'"><div class="art evoArt" id="evo-demo"><span class="evo-tag" id="evo-tag">Warm Sea</span>'+evoVisual()+'<span class="evoScore" id="evo-score">1.0B YR</span></div></a><figcaption class="bar caption"><span id="evo-stage" aria-live="polite">'+t('Proto-cell · Warm Sea','原始单细胞 · 原始暖海')+'</span><button class="plain" id="evo-swap">'+t('Switch stage','切换形态')+'</button></figcaption></figure></section>'+
 row(t('Demo data','示例数据'),t('Two records, stored locally','两张专辑，本地保存'),t('The demo uses two historical community averages. You can save or import your own records in the extension. It does not fetch live ratings.','演示展示两条历史社区均分。安装后可自行保存或导入专辑数据，扩展不会自动抓取实时分数。'),go(site+'privacy.html',t('Privacy','隐私说明'))+go(site+'#install',t('Installation','安装指南')))+
 row(t('Research','科研软件'),t('Genomics software','基因组学工具'),t('PLAS for genome assembly, SiPAS-Profiler for expression profiling, and SONA for co-expression analysis.','PLAS 用于组装基因组，SiPAS-Profiler 用于表达定量，SONA 用于分析共表达网络。'),go('#projects',t('Browse projects','查看项目')))}
 const cvline=(tag,items)=>'<section class="cvrow"><div class="meta">'+tag+'</div><div>'+items.map(([a,b])=>'<h3>'+a+'</h3><p>'+b+'</p>').join('')+'</div></section>';
@@ -282,7 +319,12 @@ function render(){
    const [year,a,name,doi,j,vol]=papers[+b.dataset.id],str=a.replaceAll('**','').replaceAll('†','')+' ('+year+'). '+name+'. '+j+' '+vol+'. https://doi.org/'+doi;
    try{await navigator.clipboard.writeText(str);b.textContent=t('Copied','已复制');setTimeout(()=>b.textContent=t('Copy citation','复制引文'),2000)}catch{window.prompt(t('Copy this citation','复制引文'),str)}
   })
- if(k==='software')q('#swap').onclick=()=>{let alt=q('#demo').classList.toggle('alt');q('.cover b').textContent=alt?'The Mix':'Fever';q('#album').textContent=alt?'Kraftwerk · The Mix':'Kylie Minogue · Fever';q('.score').textContent=alt?'RYM 3.47':'RYM 3.73';q('.score').href='https://rateyourmusic.com/release/album/'+(alt?'kraftwerk/the-mix/':'kylie/fever/')}
+ if(k==='software'){
+  q('#swap').onclick=()=>{let alt=q('#demo').classList.toggle('alt');q('.cover b').textContent=alt?'The Mix':'Fever';q('#album').textContent=alt?'Kraftwerk · The Mix':'Kylie Minogue · Fever';q('.score').textContent=alt?'RYM 3.47':'RYM 3.73';q('.score').href='https://rateyourmusic.com/release/album/'+(alt?'kraftwerk/the-mix/':'kylie/fever/')}
+  const stages=[['','Warm Sea','1.0B YR','Proto-cell · Warm Sea','原始单细胞 · 原始暖海'],['s1','Famine','EXTINCT','Shellus starvus · Famine','甲壳饿死兽 · 大饥荒'],['s2','Deep Abyss','SURVIVED','Angler Tide · Deep Abyss','深海鮟鱇 · 无光深渊']];
+  let si=0;
+  q('#evo-swap').onclick=()=>{si=(si+1)%stages.length;const [cls,tag,score,en,cn]=stages[si],el=q('#evo-demo');el.className='art evoArt'+(cls?' '+cls:'');q('#evo-tag').textContent=tag;q('#evo-score').textContent=score;q('#evo-stage').textContent=t(en,cn)}
+ }
 }
 q('#menu').onclick=()=>q('#menu').setAttribute('aria-expanded',q('#nav').classList.toggle('open'));
 q('#lang').onclick=()=>{zh=!zh;try{localStorage.setItem('sx-language',zh?'zh':'en')}catch{}render()};
