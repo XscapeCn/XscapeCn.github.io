@@ -244,6 +244,60 @@ body {
   animation: pulseWarn 0.65s infinite alternate;
 }
 
+.boss-hud {
+  margin: 8px auto 0;
+  width: 94%;
+  max-width: 340px;
+  padding: 6px 10px 7px;
+  border-radius: 14px;
+  background: rgba(42, 8, 22, 0.84);
+  border: 1.5px solid rgba(255, 108, 128, 0.78);
+  box-shadow: 0 6px 22px rgba(255, 48, 86, 0.28);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.boss-hud.enraged {
+  border-color: #ffd166;
+  box-shadow: 0 6px 28px rgba(255, 86, 56, 0.45);
+}
+
+.boss-hud-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  margin-bottom: 4px;
+}
+
+.boss-name {
+  color: #ffe3e8;
+}
+
+.boss-hp-text {
+  color: #ffd166;
+  font-variant-numeric: tabular-nums;
+}
+
+.boss-bar-track {
+  width: 100%;
+  height: 9px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+  border: 1px solid rgba(255, 150, 168, 0.28);
+}
+
+.boss-bar-fill {
+  height: 100%;
+  width: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #ff385c, #ff8f5c, #ffd166);
+  transition: width 0.08s linear;
+}
+
 @keyframes pulseWarn {
   from { transform: scale(0.98); opacity: 0.86; }
   to { transform: scale(1.03); opacity: 1; }
@@ -790,6 +844,15 @@ body {
           </div>
         </div>
         <div id="hud-traits" class="hud-traits"></div>
+        <div id="boss-hud" class="boss-hud hidden">
+          <div class="boss-hud-top">
+            <span class="boss-name" id="boss-name">远古铠甲巨虾</span>
+            <span class="boss-hp-text" id="boss-hp-text">100%</span>
+          </div>
+          <div class="boss-bar-track">
+            <div class="boss-bar-fill" id="boss-bar-fill"></div>
+          </div>
+        </div>
         <div id="env-warning" class="env-warning hidden"></div>
       </header>
 
@@ -998,6 +1061,7 @@ window.EVO = window.EVO || {};
   let lastEatAt = 0;
   let lastHitAt = 0;
   let lastZapAt = 0;
+  let lastChargeAt = 0;
 
   function ensureContext() {
     if (muted) return null;
@@ -1128,6 +1192,36 @@ window.EVO = window.EVO || {};
     playTone(120, 48, 0.55, "sine", 0.09, 0.36);
   }
 
+  function chargeTick(ratio) {
+    const now = performance.now();
+    if (now - lastChargeAt < 55) return;
+    lastChargeAt = now;
+    const base = 320 + Math.min(1, Math.max(0, ratio || 0)) * 520;
+    playTone(base, base * 1.18, 0.055, "triangle", 0.045);
+  }
+
+  function bossIntro() {
+    playTone(115, 52, 0.65, "sawtooth", 0.095, 0);
+    playTone(160, 72, 0.55, "triangle", 0.09, 0.15);
+    playTone(240, 190, 0.35, "square", 0.04, 0.45);
+  }
+
+  function bossKill() {
+    playTone(180, 62, 0.55, "sawtooth", 0.085, 0);
+    playTone(523, 784, 0.25, "triangle", 0.095, 0.08);
+    playTone(784, 1046, 0.32, "sine", 0.1, 0.2);
+    playTone(1046, 1568, 0.5, "triangle", 0.1, 0.32);
+  }
+
+  function beamBoom() {
+    playTone(190, 46, 0.26, "sawtooth", 0.065, 0);
+  }
+
+  function wallCrack() {
+    playTone(260, 88, 0.18, "triangle", 0.09, 0);
+    playTone(620, 1200, 0.09, "sine", 0.05, 0.04);
+  }
+
   window.EVO.Audio = {
     unlock: unlock,
     setMuted: setMuted,
@@ -1144,6 +1238,11 @@ window.EVO = window.EVO || {};
     mutate: mutate,
     win: win,
     extinct: extinct,
+    chargeTick: chargeTick,
+    bossIntro: bossIntro,
+    bossKill: bossKill,
+    beamBoom: beamBoom,
+    wallCrack: wallCrack,
   };
 })();
 
@@ -1601,9 +1700,12 @@ window.EVO = window.EVO || {};
     const traits = opts.traits; // { id: level }
     const synergies = opts.synergies; // array of synergy objects
     const survived = opts.survived;
-    const cause = opts.cause; // envKey or "predation" or "win"
+    const cause = opts.cause; // envKey | "predation" | "boss" | "ice_wall" | "shield_wall" | "beam" | "trap_gate" | "win"
     const years = opts.years;
     const peakPop = opts.peakPop;
+    const bossName = opts.bossName || "大灭绝主宰";
+    const bossRemainPct = typeof opts.bossRemainPct === "number" ? opts.bossRemainPct : null;
+    const bossKillSec = typeof opts.bossKillSec === "number" ? opts.bossKillSec : null;
 
     const sorted = Object.keys(traits)
       .filter(function (k) {
@@ -1649,13 +1751,37 @@ window.EVO = window.EVO || {};
       } else if (peakPop >= 5000) {
         endingId = "survivor";
         quip = "单个体脆得像纸，但架不住你生得太多，连灭绝都数不过来。";
+      } else if (bossKillSec !== null && bossKillSec > 0) {
+        endingId = "survivor";
+        quip = "你用 " + bossKillSec.toFixed(1) + " 秒斩杀了【" + bossName + "】，正式拿下十亿年入场券！";
       } else {
         endingId = "survivor";
         quip = "十亿年风浪过去，最完美的未必活下来，最凑合的反而活到了最后。";
       }
     } else {
       endingId = "ironic_fossil";
-      if (cause === "famine" && (traits.shell || traits.giant)) {
+      if (cause === "boss" && bossRemainPct !== null) {
+        const pct = Math.max(1, Math.round(bossRemainPct));
+        quip = "就差 " + pct + "% 血量就能斩杀【" + bossName + "】！换一个突变或手速再快半拍就赢了。";
+        latin = "Almostus slayus";
+        cnName = "差一点屠龙兽";
+      } else if (cause === "ice_wall") {
+        quip = "在【冰川窄缝】里连续蹭壁，十亿年的基因当场被冻成了冰棒。";
+        latin = "Glacies bumpsus";
+        cnName = "撞墙速冻兽";
+      } else if (cause === "shield_wall") {
+        quip = "【三叶虫盾墙】明明留了个脆弱破口，你偏偏拿脸撞上了最硬那块。";
+        latin = "Cranium wallus";
+        cnName = "头铁碰壁怪";
+      } else if (cause === "beam") {
+        quip = "红柱警告已经闪了整整一秒，你还是用全族的身体去接了一发深海热液。";
+        latin = "Volcanus oopsus";
+        cnName = "接炮蒸发虫";
+      } else if (cause === "trap_gate") {
+        quip = "红门没打充能就往上撞，一脚油门把自己的物种开进了历史垃圾桶。";
+        latin = "Greedus minus";
+        cnName = "贪心亏本虫";
+      } else if (cause === "famine" && (traits.shell || traits.giant)) {
         quip = "你长出了海洋最硬的壳和最庞大的身体，没有任何怪物咬得动你——然后你饿死了。";
         latin = "Shellus starvus";
         cnName = "甲壳饿死兽";
@@ -1702,6 +1828,16 @@ window.EVO = window.EVO || {};
     };
   }
 
+  const BOSS_BY_EPOCH = {
+    ice_age: { name: "寒潮利维坦", color: "#8be6ff", core: "#1d5b8c" },
+    dark_abyss: { name: "深渊克苏鲁", color: "#c292ff", core: "#341463" },
+    hypoxia: { name: "毒沼巨擘", color: "#aaff5c", core: "#295422" },
+    famine: { name: "荒芜吞星兽", color: "#ffd166", core: "#6e4214" },
+    wild_current: { name: "漩涡霸主", color: "#68d8ff", core: "#124c6b" },
+    predator_dawn: { name: "远古铠甲巨虾", color: "#ff6b81", core: "#7d1c32" },
+    warm_sea: { name: "远古铠甲巨虾", color: "#ff6b81", core: "#7d1c32" },
+  };
+
   window.EVO.Data = {
     ENV_LABELS: ENV_LABELS,
     MUTATIONS: MUTATIONS,
@@ -1710,6 +1846,7 @@ window.EVO = window.EVO || {};
     EPOCHS: EPOCHS,
     ENDINGS: ENDINGS,
     ENDING_MAP: ENDING_MAP,
+    BOSS_BY_EPOCH: BOSS_BY_EPOCH,
     generateSchedule: generateSchedule,
     generateArchiveCopy: generateArchiveCopy,
   };
@@ -2184,11 +2321,17 @@ window.EVO = window.EVO || {};
     ctx.fillText(report.latin, W / 2, 666, W - 96);
 
     // 4项硬数据卡片
+    const fourthStat =
+      report.bossKillSec !== null && report.bossKillSec !== undefined && report.bossKillSec > 0
+        ? { label: "Boss斩杀", val: report.bossKillSec.toFixed(1) + "s" }
+        : report.bossRemainPct !== null && report.bossRemainPct !== undefined
+        ? { label: "Boss剩血", val: Math.max(1, Math.round(report.bossRemainPct)) + "%" }
+        : { label: "协同进化", val: String(report.synergies.length) };
     const stats = [
       { label: "存活时间", val: report.years.toFixed(1) + "亿年" },
       { label: "峰值种群", val: formatPop(report.peakPop) },
       { label: "击杀天敌", val: String(report.kills) },
-      { label: "协同进化", val: String(report.synergies.length) },
+      fourthStat,
     ];
     const cardW = 142;
     const gap = 14;
@@ -2277,7 +2420,7 @@ window.EVO = window.EVO || {};
 
 (function () {
   const TOTAL_EPOCHS = 5;
-  const EPOCH_DURATION = 13; // 5 * 13 = 65 秒一局
+  const EPOCH_DURATION = 13; // 5 * 13 = 65 秒发育期 + 终局大灭绝 Boss 战
   const TOTAL_DURATION = TOTAL_EPOCHS * EPOCH_DURATION;
   const MAX_VISUAL_CELLS = 62;
 
@@ -2303,7 +2446,7 @@ window.EVO = window.EVO || {};
     this.height = 844;
     this.dpr = 1;
 
-    this.mode = "title"; // title | playing | paused | ended
+    this.mode = "title"; // title | playing | paused | victory_wait | ended
     this.rafId = 0;
     this.lastTs = 0;
     this.globalTime = 0;
@@ -2329,10 +2472,10 @@ window.EVO = window.EVO || {};
       this.playerX = this.width / 2;
       this.targetX = this.width / 2;
     } else {
-      this.playerX = clamp(this.playerX, 34, this.width - 34);
-      this.targetX = clamp(this.targetX, 34, this.width - 34);
+      this.playerX = clamp(this.playerX, 30, this.width - 30);
+      this.targetX = clamp(this.targetX, 30, this.width - 30);
     }
-    this.playerY = this.height * 0.74;
+    this.playerY = this.height * 0.76;
   };
 
   EvoEngine.prototype.resetWorldState = function (seed) {
@@ -2355,25 +2498,46 @@ window.EVO = window.EVO || {};
 
     this.playerX = this.width / 2;
     this.targetX = this.width / 2;
-    this.playerY = this.height * 0.74;
+    this.playerY = this.height * 0.76;
     this.invulnTimer = 0;
     this.hurtFlash = 0;
+    this.whiteFlash = 0;
     this.slowMoTimer = 0;
     this.shakeTime = 0;
     this.shakeAmp = 0;
-    this.bottleneckCharges = 1;
+
+    // 难度收紧：默认不再白送瓶颈复活，只有选了「休眠囊 / 不死水熊」才获得！
+    this.bottleneckCharges = 0;
     this.bottleneckTriggered = false;
     this.lastCause = "predation";
+    this.lastBossName = "";
+    this.lastBossRemainPct = null;
+    this.lastBossKillSec = null;
     this.warnedNextEpoch = -1;
+
+    // 阶段剧本标记
+    this.midBossSpawned = false;
+    this.midBossDefeated = false;
+    this.finalBossSpawned = false;
+    this.victoryTimer = 0;
+    this.gateCount = 0;
+    this.canyonTimer = 0;
+    this.canyonPhase = 0;
+    this.canyonCenter = this.width / 2;
+    this.canyonHalfGap = this.width * 0.2;
+    this.canyonHitCd = 0;
+    this.canyonSpawnedForEpoch = {};
+    this.wallSpawnedForEpoch = {};
+    this.beamSpawnedForEpoch = {};
 
     // 冷却计时器
     this.spawnFoodTimer = 0.25;
-    this.spawnEnemyTimer = 1.6;
+    this.spawnEnemyTimer = 1.5;
     this.spawnGateTimer = 1.3;
-    this.fangTimer = 0.4;
-    this.venomTimer = 1.2;
-    this.boltTimer = 1.4;
-    this.chloroTimer = 1.0;
+    this.fangTimer = 0.28;
+    this.venomTimer = 1.1;
+    this.boltTimer = 1.35;
+    this.chloroTimer = 1.1;
     this.drainAcc = 0;
     this.drainFloatTimer = 0;
     this.tentacleHitTimer = 0;
@@ -2382,6 +2546,9 @@ window.EVO = window.EVO || {};
     this.foods = [];
     this.enemies = [];
     this.gates = [];
+    this.walls = []; // 三叶虫破口盾墙
+    this.beams = []; // 陨石 / 热液预警柱
+    this.boss = null;
     this.projectiles = [];
     this.acids = [];
     this.lightning = [];
@@ -2399,7 +2566,7 @@ window.EVO = window.EVO || {};
       });
     }
 
-    // 首屏放一对极具诱惑力的迎面门，保证第 0 秒就有反馈
+    // 首屏诱饵双门
     this.gates.push({
       y: this.height * 0.44,
       vy: 0,
@@ -2427,23 +2594,23 @@ window.EVO = window.EVO || {};
     const targetSeed = reuseSeed ? this.seed : window.EVO.RNG.randomSeed();
     this.resetWorldState(targetSeed);
     this.mode = "playing";
-    // 首门开始下落
     if (this.gates[0]) {
       this.gates[0].y = this.height * 0.34;
-      this.gates[0].vy = 116;
+      this.gates[0].vy = 122;
     }
     this.spawnFoodWave(6);
-    this.spawnGateTimer = 4.6;
+    this.spawnGateTimer = 4.2;
     this.emitHud(true);
+    if (this.cb.onBoss) this.cb.onBoss(null);
     window.EVO.Audio.unlock();
   };
 
-  EvoEngine.prototype.setTargetX = function (normOrPx) {
-    this.targetX = clamp(normOrPx, 30, this.width - 30);
+  EvoEngine.prototype.setTargetX = function (px) {
+    this.targetX = clamp(px, 28, this.width - 28);
   };
 
   EvoEngine.prototype.moveTargetBy = function (dx) {
-    this.targetX = clamp(this.targetX + dx, 30, this.width - 30);
+    this.targetX = clamp(this.targetX + dx, 28, this.width - 28);
   };
 
   EvoEngine.prototype.traitLevel = function (id) {
@@ -2461,15 +2628,21 @@ window.EVO = window.EVO || {};
   EvoEngine.prototype.getSwarmMetrics = function () {
     const giantLv = this.traitLevel("giant");
     const logPop = Math.log2(Math.max(1, this.population));
-    const visualCount = clamp(Math.round(Math.min(this.population, 1 + logPop * 4.4)), 1, MAX_VISUAL_CELLS);
-    const cellRadius = clamp(15 + giantLv * 4.2 + (visualCount === 1 ? 6 : 0) - logPop * 0.32, 9, 34);
-    const spread = visualCount <= 1 ? 0 : clamp(18 + Math.sqrt(visualCount) * 8.6 + giantLv * 3.5, 18, this.width * 0.25);
+    const visualCount = clamp(Math.round(Math.min(this.population, 1 + logPop * 4.2)), 1, MAX_VISUAL_CELLS);
+    const cellRadius = clamp(14 + giantLv * 4 + (visualCount === 1 ? 6 : 0) - logPop * 0.3, 9, 32);
+    const spread = visualCount <= 1 ? 0 : clamp(17 + Math.sqrt(visualCount) * 8.2 + giantLv * 3.2, 17, this.width * 0.23);
     return {
       visualCount: visualCount,
       cellRadius: cellRadius,
       spread: spread,
-      hitRadius: Math.max(cellRadius * 1.15, spread * 0.72),
+      hitRadius: Math.max(cellRadius * 1.1, spread * 0.68),
     };
+  };
+
+  EvoEngine.prototype.getPlayerDpsPower = function () {
+    const fangLv = this.traitLevel("fangs");
+    const popBonus = 1 + Math.log10(Math.max(1, this.population)) * 0.55;
+    return (1 + fangLv * 0.72) * popBonus;
   };
 
   EvoEngine.prototype.computeFitness = function (envKey) {
@@ -2484,16 +2657,14 @@ window.EVO = window.EVO || {};
         }
       }.bind(this)
     );
-    // 协同加成
     if (envKey === "cold" && this.hasSynergy("polar_fort")) score += 2.6;
     if (envKey === "famine" && this.hasSynergy("polar_fort")) score += 2.2;
     if (envKey === "dark" && this.hasSynergy("angler")) score += 2.5;
     if (envKey === "hypoxia" && this.hasSynergy("tardigrade")) score += 2.8;
     if (envKey === "famine" && this.hasSynergy("sun_island")) score += 1.4;
     if (this.hasSynergy("tardigrade")) score += 1.2;
-    // 过大种群在饥荒里会额外吃亏
-    if (envKey === "famine" && this.population > 180) {
-      score -= Math.min(2.2, (Math.log10(this.population) - 2) * 0.9);
+    if (envKey === "famine" && this.population > 160) {
+      score -= Math.min(2.6, (Math.log10(this.population) - 2) * 1.0);
     }
     return score;
   };
@@ -2504,9 +2675,10 @@ window.EVO = window.EVO || {};
     this.traits[traitId] = (this.traits[traitId] || 0) + 1;
     if (traitId === "dormancy" && this.traits.dormancy === 1) {
       this.bottleneckCharges += 1;
+      this.addFloat(this.playerX, this.playerY - 64, "+1 濒死复苏", "#c8b6ff", 14);
     }
     if (traitId === "split") {
-      const gain = Math.max(2, Math.round(this.population * 0.45));
+      const gain = Math.max(2, Math.round(this.population * 0.4));
       this.addPopulation(gain);
     }
     if (!silent) {
@@ -2530,7 +2702,6 @@ window.EVO = window.EVO || {};
         if (this.cb.onBanner) {
           this.cb.onBanner("协同进化解锁！", s.icon + " " + s.name, s.desc, "synergy");
         }
-        // 不死水熊额外给一次复活保护
         if (s.id === "tardigrade") {
           this.bottleneckCharges += 1;
         }
@@ -2549,22 +2720,28 @@ window.EVO = window.EVO || {};
   };
 
   EvoEngine.prototype.losePopulation = function (loss, cause) {
-    if (this.invulnTimer > 0 || loss <= 0) return;
+    if (this.invulnTimer > 0 || loss <= 0 || this.mode !== "playing") return;
     this.lastCause = cause || this.lastCause;
-    // 剧毒赤潮：个体损失时释放酸雾反击！
     if (this.hasSynergy("toxic_tide") && loss >= 1) {
-      this.spawnAcidPool(this.playerX, this.playerY, 72 + this.traitLevel("venom") * 12);
+      this.spawnAcidPool(this.playerX, this.playerY, 70 + this.traitLevel("venom") * 12);
     }
     this.population = Math.max(0, this.population - loss);
-    this.hurtFlash = Math.min(1, this.hurtFlash + 0.45);
+    this.hurtFlash = Math.min(1, this.hurtFlash + 0.52);
 
-    // 种群瓶颈与奠基者效应检查
-    if (this.population <= 3 && this.peakPop >= 25 && this.bottleneckCharges > 0) {
+    // 只有拥有「休眠囊 / 不死水熊」才拥有濒死复苏机会
+    if (this.population <= 3 && this.peakPop >= 18 && this.bottleneckCharges > 0) {
       this.triggerBottleneck();
       return;
     }
 
     if (this.population <= 0) {
+      if (this.boss && this.boss.final) {
+        this.lastBossName = this.boss.name;
+        this.lastBossRemainPct = (this.boss.hp / this.boss.maxHp) * 100;
+      } else if (this.boss) {
+        this.lastBossName = this.boss.name;
+        this.lastBossRemainPct = (this.boss.hp / this.boss.maxHp) * 100;
+      }
       this.finishRun(false);
     }
   };
@@ -2572,23 +2749,23 @@ window.EVO = window.EVO || {};
   EvoEngine.prototype.triggerBottleneck = function () {
     this.bottleneckCharges -= 1;
     this.bottleneckTriggered = true;
-    this.slowMoTimer = 1.1;
-    this.invulnTimer = 2.6;
-    // 遗传漂变：幸存者随机漂移体色
+    this.slowMoTimer = 0.95;
+    this.invulnTimer = 2.0;
     this.hue = (this.hue + this.rng.int(45, 130)) % 360;
-    const survivors = Math.max(1, Math.min(3, Math.floor(this.population) || 3));
-    const rebound = clamp(Math.round(this.peakPop * 0.24), 24, 180);
+    const survivors = Math.max(1, Math.min(3, Math.floor(this.population) || 1));
+    const rebound = clamp(Math.round(this.peakPop * 0.22), 18, 120);
     this.population = rebound;
     if (this.population > this.peakPop) this.peakPop = this.population;
     this.enemies = this.enemies.filter(function (e) {
-      return e.y < this.playerY - 120;
+      return e.y < this.playerY - 110;
     }, this);
-    this.shake(0.55, 10);
-    this.spawnBurst(this.playerX, this.playerY, "#ff8fa3", 38);
+    this.beams = [];
+    this.shake(0.5, 10);
+    this.spawnBurst(this.playerX, this.playerY, "#c8b6ff", 36);
     window.EVO.Audio.bottleneck();
     if (this.cb.onBanner) {
       this.cb.onBanner(
-        "种群瓶颈 · 奠基者爆发",
+        "休眠囊触发 · 绝境复苏",
         "仅存 " + survivors + " 只携带突变存活！",
         "遗传漂变完成，种群重燃至 " + formatPop(rebound),
         "bottleneck"
@@ -2600,16 +2777,14 @@ window.EVO = window.EVO || {};
   EvoEngine.prototype.applyMutationChoice = function (traitId) {
     this.addTrait(traitId, false);
     this.mode = "playing";
-    this.invulnTimer = Math.max(this.invulnTimer, 0.9);
+    this.invulnTimer = Math.max(this.invulnTimer, 0.75);
     window.EVO.Audio.mutate();
-    // 切换纪元给一点清爽奖励，防止卡死
     if (this.population < 8) this.addPopulation(4);
     this.emitHud(true);
   };
 
   EvoEngine.prototype.getMutationChoices = function (nextEpoch) {
     const all = window.EVO.Data.MUTATIONS.slice();
-    // 优先保证至少 1 个能凑协同的突变，提高爽感
     const synergyCandidates = [];
     window.EVO.Data.SYNERGIES.forEach(
       function (s) {
@@ -2645,7 +2820,6 @@ window.EVO = window.EVO || {};
       picks.push(pool.shift());
     }
 
-    // 计算每个选项能触发的协同提示
     return picks.map(
       function (m) {
         let synergyTip = null;
@@ -2705,14 +2879,7 @@ window.EVO = window.EVO || {};
   };
 
   EvoEngine.prototype.spawnAcidPool = function (x, y, radius) {
-    this.acids.push({
-      x: x,
-      y: y,
-      r: radius,
-      life: 1.5,
-      maxLife: 1.5,
-      tick: 0,
-    });
+    this.acids.push({ x: x, y: y, r: radius, life: 1.5, maxLife: 1.5, tick: 0 });
   };
 
   EvoEngine.prototype.spawnFoodWave = function (count) {
@@ -2723,7 +2890,7 @@ window.EVO = window.EVO || {};
         x: this.rng.range(28, this.width - 28),
         y: -18 - i * this.rng.range(18, 42),
         r: this.rng.range(4.5, 7.5),
-        vy: this.rng.range(108, 158),
+        vy: this.rng.range(115, 165),
         value: this.rng.next() < 0.16 ? 3 : 1,
         hue: this.rng.next() < 0.25 ? 52 : 162,
       });
@@ -2732,19 +2899,21 @@ window.EVO = window.EVO || {};
 
   EvoEngine.prototype.spawnEnemyWave = function () {
     const ep = this.getCurrentEpoch();
-    const progress = this.elapsed / TOTAL_DURATION;
-    const isApex = progress > 0.56 && this.rng.next() < 0.24;
-    const count = isApex ? 1 : this.rng.int(1, 2 + Math.floor(this.epochIndex * 0.65));
+    const progress = clamp(this.elapsed / TOTAL_DURATION, 0, 1);
+    const isApex = progress > 0.45 && this.rng.next() < 0.22;
+    const count = isApex ? 1 : this.rng.int(2, 3 + Math.floor(this.epochIndex * 0.55));
 
     for (let i = 0; i < count; i++) {
-      const r = isApex ? this.rng.range(26, 36) : this.rng.range(13, 21);
-      const baseHp = (isApex ? 22 : 3.5) * (1 + progress * 2.7) * ep.enemyMult;
-      const dmg = isApex ? Math.max(8, Math.round(this.population * 0.16)) : Math.max(2, Math.round(2 + progress * 10 + this.population * 0.035));
+      const r = isApex ? this.rng.range(24, 32) : this.rng.range(13, 19);
+      const baseHp = (isApex ? 26 : 5.2) * (1 + progress * 2.8) * ep.enemyMult;
+      const dmg = isApex
+        ? Math.max(10, Math.round(this.population * 0.24 + 8))
+        : Math.max(3, Math.round(3 + progress * 14 + this.population * 0.065));
       this.enemies.push({
         x: this.rng.range(32, this.width - 32),
-        y: -40 - i * 48,
-        vx: this.rng.range(-22, 22),
-        vy: (isApex ? 72 : this.rng.range(92, 134)) * (1 + progress * 0.18),
+        y: -36 - i * 44,
+        vx: this.rng.range(-28, 28),
+        vy: (isApex ? 82 : this.rng.range(108, 148)) * (1 + progress * 0.22),
         r: r,
         hp: baseHp,
         maxHp: baseHp,
@@ -2756,9 +2925,109 @@ window.EVO = window.EVO || {};
     }
   };
 
+  // === 新机制 1：三叶虫破口盾墙 ===
+  EvoEngine.prototype.spawnShieldWall = function (hpScale) {
+    const cols = 5;
+    const pad = 10;
+    const gap = 6;
+    const segW = (this.width - pad * 2 - gap * (cols - 1)) / cols;
+    const weakIdx = this.rng.int(0, cols - 1);
+    const baseHp = (18 + this.epochIndex * 18) * (hpScale || 1);
+    const segs = [];
+    for (let i = 0; i < cols; i++) {
+      const weak = i === weakIdx;
+      const hp = weak ? Math.max(8, baseHp * 0.24) : baseHp * 3.8;
+      segs.push({
+        x: pad + i * (segW + gap),
+        w: segW,
+        hp: hp,
+        maxHp: hp,
+        weak: weak,
+        broken: false,
+        hitFlash: 0,
+      });
+    }
+    this.walls.push({
+      y: -52,
+      h: 44,
+      vy: 96 + this.epochIndex * 7,
+      segs: segs,
+    });
+    window.EVO.Audio.warning();
+    if (this.cb.onBanner) {
+      this.cb.onBanner("险道来袭", "🛡️ 三叶虫盾墙", "集火轰开【发光裂缝】钻过去！", "bottleneck");
+    }
+  };
+
+  // === 新机制 2：陨石 / 热液预警柱 ===
+  EvoEngine.prototype.spawnBeamVolley = function (count, safeNearPlayer) {
+    const lanes = 5;
+    const laneW = this.width / lanes;
+    const pool = this.rng.shuffle([0, 1, 2, 3, 4]);
+    const picked = pool.slice(0, clamp(count, 1, 4));
+    // 确保至少有一条安全通道
+    if (safeNearPlayer && picked.length >= lanes) picked.pop();
+    for (let i = 0; i < picked.length; i++) {
+      const idx = picked[i];
+      this.beams.push({
+        x: idx * laneW + 4,
+        w: laneW - 8,
+        warnTimer: 1.15,
+        warnMax: 1.15,
+        activeTimer: 0.44,
+        active: false,
+        didHit: false,
+      });
+    }
+    window.EVO.Audio.warning();
+  };
+
+  // === 新机制 3：冰川合拢窄缝 ===
+  EvoEngine.prototype.startIceCanyon = function (duration) {
+    this.canyonTimer = duration || 7.2;
+    this.canyonPhase = Math.random() * Math.PI * 2;
+    this.canyonCenter = this.width / 2;
+    this.canyonHalfGap = this.width * 0.21;
+    window.EVO.Audio.warning();
+    if (this.cb.onBanner) {
+      this.cb.onBanner("生存窄道", "🧊 冰川裂缝", "顺着中间航道蛇形躲避，蹭壁急冻！", "bottleneck");
+    }
+  };
+
+  // === 新机制 4：可射击充能门 + 风险门 + 陷阱门 ===
+  EvoEngine.prototype.makeChargeGate = function () {
+    const startVal = -Math.round(8 + this.epochIndex * 7);
+    const maxVal = Math.round(28 + this.epochIndex * 18);
+    return {
+      kind: "charge",
+      icon: "🔫",
+      label: String(startVal),
+      sub: "射击升级!",
+      color: "#ff5d73",
+      val: startVal,
+      minVal: startVal,
+      maxVal: maxVal,
+      step: Math.max(2.6, 2.2 + this.epochIndex * 0.6),
+      upgraded: false,
+      hitFlash: 0,
+    };
+  };
+
+  EvoEngine.prototype.makeTrapGate = function () {
+    const pct = this.rng.pick([0.32, 0.4]);
+    return {
+      kind: "trap",
+      icon: "🌋",
+      label: "-" + Math.round(pct * 100) + "%",
+      sub: "强酸陷阱 · 快躲",
+      color: "#ff4757",
+      pct: pct,
+    };
+  };
+
   EvoEngine.prototype.makeGateOption = function (preferTrait) {
     const r = this.rng.next();
-    if (preferTrait || r < 0.36) {
+    if (preferTrait || r < 0.34) {
       const pool = window.EVO.Data.MUTATIONS.filter(
         function (m) {
           return this.traitLevel(m.id) < 3;
@@ -2776,8 +3045,8 @@ window.EVO = window.EVO || {};
         };
       }
     }
-    if (r < 0.72) {
-      const mult = this.traitLevel("split") > 0 ? 1.75 : 1.5;
+    if (r < 0.68) {
+      const mult = this.traitLevel("split") > 0 ? 1.85 : 1.55;
       const showMult = Math.round(mult * 10) / 10;
       return {
         label: "×" + showMult + " 分裂",
@@ -2788,7 +3057,7 @@ window.EVO = window.EVO || {};
         value: mult,
       };
     }
-    const flat = Math.max(12, Math.round(14 + this.epochIndex * 20 + this.population * 0.25));
+    const flat = Math.max(10, Math.round(12 + this.epochIndex * 16 + this.population * 0.22));
     return {
       label: "+" + formatPop(flat) + " 个体",
       sub: "快速补充",
@@ -2800,29 +3069,113 @@ window.EVO = window.EVO || {};
   };
 
   EvoEngine.prototype.spawnGatePair = function () {
-    const left = this.makeGateOption(false);
-    let right = this.makeGateOption(left.kind !== "trait");
-    if (right.label === left.label) {
-      right = {
-        label: "+20 营养潮",
-        sub: "稳定增殖",
-        icon: "🌟",
+    this.gateCount += 1;
+    let left, right;
+    // 第 2 扇门必出可射击充能门，立刻教会玩家“打红门变神门”！
+    if (this.gateCount === 1 || this.rng.next() < 0.42) {
+      const cg = this.makeChargeGate();
+      const other = this.rng.next() < 0.38 ? this.makeTrapGate() : this.makeGateOption(false);
+      if (this.rng.next() < 0.5) {
+        left = cg;
+        right = other;
+      } else {
+        left = other;
+        right = cg;
+      }
+    } else if (this.epochIndex >= 1 && this.rng.next() < 0.34) {
+      // 双色风险门：一边红陷阱，一边暴富 ×2 或突变！
+      const trap = this.makeTrapGate();
+      const reward = {
+        label: "×2.0 暴走",
+        sub: "高风险高回报",
+        icon: "🔥",
         color: "#ffd166",
-        kind: "add",
-        value: Math.max(20, Math.round(this.population * 0.38)),
+        kind: "mult",
+        value: 2.0,
       };
+      if (this.rng.next() < 0.5) {
+        left = trap;
+        right = reward;
+      } else {
+        left = reward;
+        right = trap;
+      }
+    } else {
+      left = this.makeGateOption(false);
+      right = this.makeGateOption(left.kind !== "trait");
     }
+
+    // 在高价值非充能门前偶尔放一只尖刺守卫
+    const spikeSide = this.epochIndex >= 1 && this.rng.next() < 0.4 ? (left.kind === "mult" ? "left" : right.kind === "mult" ? "right" : null) : null;
+
     this.gates.push({
       y: -70,
-      vy: 118 + this.epochIndex * 6,
+      vy: 112 + this.epochIndex * 6,
       passed: false,
       left: left,
       right: right,
+      spikeSide: spikeSide,
     });
   };
 
+  EvoEngine.prototype.damageChargeGate = function (opt, dmg) {
+    if (!opt || opt.kind !== "charge") return;
+    opt.val += dmg * opt.step * 0.28;
+    opt.hitFlash = 0.14;
+    if (opt.val >= opt.maxVal && !opt.upgraded) {
+      opt.upgraded = true;
+      opt.val = opt.maxVal;
+      opt.icon = "🔥";
+      opt.label = "×2.1 暴击";
+      opt.sub = "已充能满!";
+      opt.color = "#ffd166";
+      window.EVO.Audio.synergy();
+    } else if (!opt.upgraded) {
+      const rounded = Math.round(opt.val);
+      opt.label = (rounded > 0 ? "+" : "") + rounded;
+      if (rounded >= 0) {
+        opt.color = "#4df7d8";
+        opt.icon = "✨";
+        opt.sub = "继续轰到×2!";
+      } else {
+        opt.color = "#ff5d73";
+        opt.icon = "🔫";
+        opt.sub = "快射击升级!";
+      }
+    }
+    const ratio = clamp((opt.val - opt.minVal) / (opt.maxVal - opt.minVal), 0, 1);
+    window.EVO.Audio.chargeTick(ratio);
+  };
+
   EvoEngine.prototype.resolveGate = function (opt) {
-    if (opt.kind === "mult") {
+    if (opt.kind === "charge") {
+      if (opt.upgraded) {
+        const gain = Math.max(8, Math.round(this.population * 1.1));
+        this.addPopulation(gain);
+        this.addFloat(this.playerX, this.playerY - 46, "×2.1! (+" + formatPop(gain) + ")", "#ffd166", 19);
+        this.spawnBurst(this.playerX, this.playerY, "#ffd166", 26);
+        window.EVO.Audio.gateGood();
+      } else if (opt.val >= 0) {
+        const add = Math.max(2, Math.round(opt.val));
+        this.addPopulation(add);
+        this.addFloat(this.playerX, this.playerY - 40, "+" + add, "#4df7d8", 17);
+        this.spawnBurst(this.playerX, this.playerY, "#4df7d8", 16);
+        window.EVO.Audio.gateGood();
+      } else {
+        const loss = Math.max(2, Math.round(Math.abs(opt.val)));
+        this.losePopulation(loss, "trap_gate");
+        this.addFloat(this.playerX, this.playerY - 40, "-" + loss + " 退化!", "#ff5d73", 18);
+        this.spawnBurst(this.playerX, this.playerY, "#ff5d73", 18);
+        window.EVO.Audio.gateBad();
+      }
+    } else if (opt.kind === "trap") {
+      const loss = Math.max(4, Math.round(this.population * opt.pct));
+      this.losePopulation(loss, "trap_gate");
+      this.addFloat(this.playerX, this.playerY - 42, "-" + formatPop(loss) + " 陷阱!", "#ff4757", 19);
+      this.spawnBurst(this.playerX, this.playerY, "#ff4757", 24);
+      this.shake(0.28, 7);
+      window.EVO.Audio.gateBad();
+    } else if (opt.kind === "mult") {
       const target = Math.min(999999, Math.max(this.population + 2, Math.round(this.population * opt.value)));
       const gained = target - this.population;
       this.addPopulation(gained);
@@ -2841,28 +3194,240 @@ window.EVO = window.EVO || {};
     this.shake(0.14, 3.2);
   };
 
+  // === 新机制 5：双 Boss 战（中期精英 + 终局大灭绝主宰） ===
+  EvoEngine.prototype.spawnBoss = function (isFinal) {
+    const ep = this.getCurrentEpoch();
+    const meta = window.EVO.Data.BOSS_BY_EPOCH[ep.id] || { name: "大灭绝主宰", color: "#ff6b81", core: "#7d1c32" };
+    const dps = Math.max(12, this.getPlayerDpsPower() * 9.5);
+    const maxHp = isFinal
+      ? Math.max(260, Math.round(Math.max(dps * 14.5, 190 + this.peakPop * 0.72)))
+      : Math.max(110, Math.round(Math.max(dps * 7.8, 95 + this.peakPop * 0.35)));
+    this.boss = {
+      name: isFinal ? meta.name : "远古铠甲巨虾",
+      color: isFinal ? meta.color : "#ff6b81",
+      core: isFinal ? meta.core : "#7d1c32",
+      final: isFinal,
+      x: this.width / 2,
+      y: -70,
+      targetY: isFinal ? this.height * 0.23 : this.height * 0.21,
+      r: isFinal ? 54 : 42,
+      hp: maxHp,
+      maxHp: maxHp,
+      vx: isFinal ? 92 : 76,
+      hitFlash: 0,
+      enraged: false,
+      elapsed: 0,
+      attackTimer: 1.9,
+      wallTimer: 5.5,
+      lungeState: "idle", // idle | warn | lunge | return
+      lungeTimer: 0,
+      lungeX: this.width / 2,
+    };
+    this.lastBossName = this.boss.name;
+    this.gates = [];
+    this.enemies = [];
+    this.canyonTimer = 0;
+    window.EVO.Audio.bossIntro();
+    this.shake(0.35, 6);
+    if (this.cb.onBanner) {
+      this.cb.onBanner(
+        isFinal ? "终局决战" : "中期精英 Boss",
+        "⚠ " + this.boss.name,
+        isFinal ? "斩杀它就能活过十亿年！压到底线即灭绝" : "躲开冲锋红线，击杀爆高阶突变！",
+        "bottleneck"
+      );
+    }
+    this.emitBossHud();
+  };
+
+  EvoEngine.prototype.emitBossHud = function () {
+    if (!this.cb.onBoss) return;
+    if (!this.boss) {
+      this.cb.onBoss(null);
+      return;
+    }
+    this.cb.onBoss({
+      name: this.boss.name,
+      pct: clamp((this.boss.hp / this.boss.maxHp) * 100, 0, 100),
+      enraged: this.boss.enraged,
+    });
+  };
+
+  EvoEngine.prototype.damageBoss = function (dmg, color) {
+    if (!this.boss) return;
+    this.boss.hp -= dmg;
+    this.boss.hitFlash = 0.1;
+    if (!this.boss.enraged && this.boss.hp <= this.boss.maxHp * 0.45) {
+      this.boss.enraged = true;
+      this.shake(0.3, 6);
+      window.EVO.Audio.warning();
+      if (this.cb.onBanner) {
+        this.cb.onBanner("Boss 狂暴！", this.boss.name + " 进入二阶段", "攻速与压迫骤升，顶住!", "bottleneck");
+      }
+    }
+    if (Math.random() < 0.28) {
+      this.spawnBurst(this.boss.x + this.rng.range(-24, 24), this.boss.y + this.rng.range(-12, 22), color || "#ffd166", 4);
+    }
+    if (this.boss.hp <= 0) {
+      const deadBoss = this.boss;
+      this.boss = null;
+      this.emitBossHud();
+      this.kills += 1;
+      this.spawnBurst(deadBoss.x, deadBoss.y, deadBoss.color, 52);
+      this.spawnBurst(deadBoss.x, deadBoss.y, "#ffd166", 36);
+      this.whiteFlash = 0.85;
+      this.shake(0.55, 11);
+      window.EVO.Audio.bossKill();
+
+      if (deadBoss.final) {
+        this.lastBossName = deadBoss.name;
+        this.lastBossRemainPct = 0;
+        this.lastBossKillSec = deadBoss.elapsed;
+        this.beams = [];
+        this.walls = [];
+        this.mode = "victory_wait";
+        this.victoryTimer = 0.85;
+        this.slowMoTimer = 0.85;
+        if (this.cb.onBanner) {
+          this.cb.onBanner("大灭绝已击破！", "斩杀【" + deadBoss.name + "】", "用时 " + deadBoss.elapsed.toFixed(1) + " 秒 · 演化通关！", "synergy");
+        }
+      } else {
+        this.midBossDefeated = true;
+        this.beams = [];
+        const bonus = Math.max(20, Math.round(this.population * 0.35 + 24));
+        this.addPopulation(bonus);
+        this.addFloat(deadBoss.x, deadBoss.y, "斩杀! +" + formatPop(bonus), "#ffd166", 20);
+        // 爆出一顿金色营养雨 + 额外送一次协同突变三选一
+        for (let i = 0; i < 10; i++) {
+          this.foods.push({
+            x: deadBoss.x + this.rng.range(-75, 75),
+            y: deadBoss.y + this.rng.range(-30, 30),
+            r: 6.8,
+            vy: this.rng.range(120, 175),
+            value: 4,
+            hue: 52,
+          });
+        }
+        const ep = this.getCurrentEpoch();
+        this.mode = "paused";
+        if (this.cb.onMutationPrompt) {
+          this.cb.onMutationPrompt(ep, this.epochIndex + 1, TOTAL_EPOCHS, this.getMutationChoices(ep), "击败精英 Boss · 奖励突变");
+        }
+      }
+    } else {
+      this.emitBossHud();
+    }
+  };
+
+  EvoEngine.prototype.updateBoss = function (dt) {
+    const b = this.boss;
+    if (!b) return;
+    b.elapsed += dt;
+    b.hitFlash = Math.max(0, b.hitFlash - dt);
+
+    // 进场下压
+    if (b.lungeState === "idle") {
+      const creep = b.final ? (b.enraged ? 15 : 8.5) : 0;
+      b.targetY += creep * dt;
+      b.y = lerp(b.y, b.targetY, clamp(dt * 4, 0, 1));
+      const speedMult = b.enraged ? 1.45 : 1;
+      b.x += b.vx * speedMult * dt;
+      if (b.x < b.r + 18 || b.x > this.width - b.r - 18) b.vx *= -1;
+    }
+
+    // 如果终局 Boss 压到玩家底线，直接灭绝！
+    if (b.final && b.y + b.r * 0.8 >= this.playerY - 12) {
+      this.lastCause = "boss";
+      this.lastBossName = b.name;
+      this.lastBossRemainPct = (b.hp / b.maxHp) * 100;
+      this.population = 0;
+      this.finishRun(false);
+      return;
+    }
+
+    // Boss 招式
+    if (!b.final) {
+      // 中期巨虾：预警红线 -> 俯冲撕咬 -> 拉回
+      b.attackTimer -= dt;
+      if (b.lungeState === "idle" && b.attackTimer <= 0) {
+        b.lungeState = "warn";
+        b.lungeTimer = 0.95;
+        b.lungeX = this.playerX;
+        window.EVO.Audio.warning();
+      } else if (b.lungeState === "warn") {
+        b.x = lerp(b.x, b.lungeX, clamp(dt * 7, 0, 1));
+        b.lungeTimer -= dt;
+        if (b.lungeTimer <= 0) {
+          b.lungeState = "lunge";
+          b.lungeTimer = 0.36;
+          window.EVO.Audio.beamBoom();
+        }
+      } else if (b.lungeState === "lunge") {
+        b.y += 720 * dt;
+        b.lungeTimer -= dt;
+        if (Math.hypot(b.x - this.playerX, b.y - this.playerY) < b.r + 22) {
+          const loss = Math.max(8, Math.round(this.population * 0.38));
+          this.losePopulation(loss, "boss");
+          this.addFloat(this.playerX, this.playerY - 38, "-" + formatPop(loss) + " 巨螯!", "#ff4757", 19);
+          this.shake(0.32, 9);
+          window.EVO.Audio.hurt();
+          b.lungeState = "return";
+        }
+        if (b.lungeTimer <= 0 || b.y > this.playerY + 40) b.lungeState = "return";
+      } else if (b.lungeState === "return") {
+        b.y = lerp(b.y, b.targetY, clamp(dt * 6.5, 0, 1));
+        if (Math.abs(b.y - b.targetY) < 6) {
+          b.lungeState = "idle";
+          b.attackTimer = b.enraged ? 2.1 : 2.9;
+        }
+      }
+    } else {
+      // 终局大灭绝主宰：红柱轰炸 + 二阶段盾墙压迫
+      b.attackTimer -= dt;
+      if (b.attackTimer <= 0) {
+        b.attackTimer = b.enraged ? 1.85 : 2.55;
+        this.spawnBeamVolley(b.enraged ? 3 : 2, true);
+      }
+      if (b.enraged) {
+        b.wallTimer -= dt;
+        if (b.wallTimer <= 0) {
+          b.wallTimer = 5.4;
+          this.spawnShieldWall(0.75);
+        }
+      }
+    }
+  };
+
   EvoEngine.prototype.updateWeapons = function (dt) {
     const ep = this.getCurrentEpoch();
     const swarm = this.getSwarmMetrics();
     const darkBonus = !ep.hasLight && this.traitLevel("bioLight") > 0 ? (this.hasSynergy("angler") ? 2.5 : 1.7) : 1;
 
-    // 1. 獠牙发射前向撕裂波（即使没獠牙也有极轻的基础微弹，让前5秒也有打中东西的反馈）
+    const hasChargeGate = this.gates.some(function (g) {
+      return !g.passed && g.y > -40 && (g.left.kind === "charge" || g.right.kind === "charge");
+    });
+    const shouldShoot = this.enemies.length > 0 || this.walls.length > 0 || Boolean(this.boss) || hasChargeGate;
+
+    // 1. 前向撕裂波（自动射击敌人、盾墙、Boss、以及充能红门！）
     const fangLv = this.traitLevel("fangs");
-    const fangCd = fangLv > 0 ? Math.max(0.16, 0.44 - fangLv * 0.08) : 0.72;
+    const fangCd = fangLv > 0 ? Math.max(0.14, 0.36 - fangLv * 0.065) : 0.42;
     this.fangTimer -= dt;
-    if (this.fangTimer <= 0 && this.enemies.length > 0) {
+    if (this.fangTimer <= 0 && shouldShoot) {
       this.fangTimer = fangCd;
       const shots = fangLv > 0 ? Math.min(1 + fangLv, 4) : 1;
-      const dmg = (fangLv > 0 ? 4.2 + fangLv * 2.8 : 1.8) * (1 + Math.log10(Math.max(1, this.population)) * 0.35) * darkBonus;
+      const dmg =
+        (fangLv > 0 ? 4.8 + fangLv * 3.1 : 2.6) *
+        (1 + Math.log10(Math.max(1, this.population)) * 0.42) *
+        darkBonus;
       const pierce = this.hasSynergy("swordfish") ? 3 : fangLv >= 2 ? 2 : 1;
       for (let i = 0; i < shots; i++) {
         const off = shots === 1 ? 0 : (i / (shots - 1) - 0.5) * 32;
         this.projectiles.push({
           x: this.playerX + off,
-          y: this.playerY - swarm.hitRadius * 0.65,
-          vx: off * 2.2,
-          vy: -420,
-          r: fangLv > 0 ? 7 + fangLv : 4.5,
+          y: this.playerY - swarm.hitRadius * 0.55,
+          vx: off * 2.1,
+          vy: -470,
+          r: fangLv > 0 ? 7 + fangLv : 5,
           dmg: dmg,
           pierce: pierce,
           color: fangLv > 0 ? "#ff6b81" : "#80ffe8",
@@ -2871,26 +3436,32 @@ window.EVO = window.EVO || {};
       }
     }
 
-    // 2. 剧毒腺体释放扩散酸雾
+    // 2. 剧毒腺体扩散酸雾
     const venomLv = this.traitLevel("venom");
     if (venomLv > 0) {
       this.venomTimer -= dt;
       if (this.venomTimer <= 0) {
-        this.venomTimer = Math.max(1.2, 2.5 - venomLv * 0.32);
-        const target = this.enemies[0];
-        const tx = target ? target.x : this.playerX + this.rng.range(-60, 60);
-        const ty = target ? target.y : this.playerY - 140;
+        this.venomTimer = Math.max(1.2, 2.4 - venomLv * 0.3);
+        const tx = this.boss ? this.boss.x : this.enemies[0] ? this.enemies[0].x : this.playerX;
+        const ty = this.boss ? this.boss.y : this.enemies[0] ? this.enemies[0].y : this.playerY - 160;
         const rad = (this.hasSynergy("toxic_tide") ? 88 : 56) + venomLv * 14;
         this.spawnAcidPool(tx, ty, rad);
       }
     }
 
-    // 3. 生物放电连锁闪电
+    // 3. 生物放电连锁闪电（也打 Boss！）
     const boltLv = this.traitLevel("bolt");
-    if (boltLv > 0) {
+    if (boltLv > 0 && (this.enemies.length > 0 || this.boss)) {
       this.boltTimer -= dt;
-      if (this.boltTimer <= 0 && this.enemies.length > 0) {
-        this.boltTimer = this.hasSynergy("thunder_eel") ? Math.max(0.58, 1.2 - boltLv * 0.14) : Math.max(0.95, 1.8 - boltLv * 0.22);
+      if (this.boltTimer <= 0) {
+        this.boltTimer = this.hasSynergy("thunder_eel") ? Math.max(0.55, 1.15 - boltLv * 0.14) : Math.max(0.9, 1.7 - boltLv * 0.2);
+        const points = [{ x: this.playerX, y: this.playerY }];
+        const dmg = (6 + boltLv * 4) * darkBonus;
+        if (this.boss) {
+          points.push({ x: this.boss.x, y: this.boss.y });
+          this.damageBoss(dmg * 1.4, "#7be3ff");
+          if (this.mode !== "playing") return;
+        }
         const maxJumps = Math.min(2 + boltLv + (this.hasSynergy("thunder_eel") ? 2 : 0), this.enemies.length);
         const sorted = this.enemies
           .slice()
@@ -2899,8 +3470,6 @@ window.EVO = window.EVO || {};
               return Math.hypot(a.x - this.playerX, a.y - this.playerY) - Math.hypot(b.x - this.playerX, b.y - this.playerY);
             }.bind(this)
           );
-        const points = [{ x: this.playerX, y: this.playerY }];
-        const dmg = (5 + boltLv * 3.5) * darkBonus;
         for (let j = 0; j < maxJumps; j++) {
           const e = sorted[j];
           points.push({ x: e.x, y: e.y });
@@ -2911,14 +3480,14 @@ window.EVO = window.EVO || {};
       }
     }
 
-    // 4. 触手环绕扫荡
+    // 4. 触手扫荡
     const tentLv = this.traitLevel("tentacle");
     if (tentLv > 0) {
       this.tentacleHitTimer -= dt;
       if (this.tentacleHitTimer <= 0) {
         this.tentacleHitTimer = 0.26;
         const reach = swarm.hitRadius + 38 + tentLv * 18 + (this.hasSynergy("cthulhu") ? 42 : 0);
-        const dmg = (3.5 + tentLv * 2.5) * (this.hasSynergy("cthulhu") ? 2.1 : 1) * darkBonus;
+        const dmg = (3.8 + tentLv * 2.5) * (this.hasSynergy("cthulhu") ? 2.1 : 1) * darkBonus;
         for (let i = 0; i < this.enemies.length; i++) {
           const e = this.enemies[i];
           if (Math.hypot(e.x - this.playerX, e.y - this.playerY) < reach + e.r) {
@@ -2928,32 +3497,32 @@ window.EVO = window.EVO || {};
       }
     }
 
-    // 5. 光合作用自动增殖（无光深渊失效！）
+    // 5. 光合作用（无光深渊失效）
     const chloroLv = this.traitLevel("chloro");
     if (chloroLv > 0 && ep.hasLight) {
       this.chloroTimer -= dt;
       if (this.chloroTimer <= 0) {
-        this.chloroTimer = this.hasSynergy("sun_island") ? 0.85 : 1.3;
-        const gain = Math.max(1, Math.round(chloroLv * (this.hasSynergy("sun_island") ? 5 : 2.5) + this.population * 0.04 * chloroLv));
+        this.chloroTimer = this.hasSynergy("sun_island") ? 0.9 : 1.35;
+        const gain = Math.max(1, Math.round(chloroLv * (this.hasSynergy("sun_island") ? 5 : 2.5) + this.population * 0.035 * chloroLv));
         this.addPopulation(gain);
         this.addFloat(this.playerX + this.rng.range(-20, 20), this.playerY - 26, "+" + formatPop(gain) + " 🌿", "#52f28e", 13);
       }
     }
   };
 
-  EvoEngine.prototype.damageEnemy = function (e, dmg, color) {
+  EvoEngine.prototype.damageEnemy = function (e, dmg, color, skipReward) {
     e.hp -= dmg;
     e.hitFlash = 0.14;
     if (e.hp <= 0 && !e.dead) {
       e.dead = true;
       this.kills += 1;
-      const reward = (e.apex ? 24 : 2) + (this.traitLevel("fangs") > 0 ? 2 : 0) + (this.traitLevel("split") > 0 ? 1 : 0);
-      this.addPopulation(reward);
-      this.spawnBurst(e.x, e.y, color || "#ff8fa3", e.apex ? 26 : 10);
-      this.addFloat(e.x, e.y - 8, "+" + reward, e.apex ? "#ffd166" : "#4df7d8", e.apex ? 18 : 13);
-      if (e.apex) {
-        this.shake(0.24, 6);
+      if (!skipReward) {
+        const reward = (e.apex ? 20 : 2) + (this.traitLevel("fangs") > 0 ? 1 : 0) + (this.traitLevel("split") > 0 ? 1 : 0);
+        this.addPopulation(reward);
+        this.addFloat(e.x, e.y - 8, "+" + reward, e.apex ? "#ffd166" : "#4df7d8", e.apex ? 17 : 13);
       }
+      this.spawnBurst(e.x, e.y, color || "#ff8fa3", e.apex ? 26 : 10);
+      if (e.apex) this.shake(0.24, 6);
       window.EVO.Audio.kill();
     }
   };
@@ -2961,11 +3530,18 @@ window.EVO = window.EVO || {};
   EvoEngine.prototype.update = function (rawDt) {
     this.globalTime += rawDt;
 
-    // 标题态：保持活生生的深海微动画
     if (this.mode === "title") {
       this.scrollY += rawDt * 24;
       this.playerX = this.width / 2 + Math.sin(this.globalTime * 0.9) * 26;
       this.updateAmbient(rawDt);
+      return;
+    }
+
+    if (this.mode === "victory_wait") {
+      this.victoryTimer -= rawDt;
+      this.whiteFlash = Math.max(0, this.whiteFlash - rawDt * 1.4);
+      this.updateParticles(rawDt * 0.45);
+      if (this.victoryTimer <= 0) this.finishRun(true);
       return;
     }
 
@@ -2978,32 +3554,41 @@ window.EVO = window.EVO || {};
     if (this.slowMoTimer > 0) this.slowMoTimer = Math.max(0, this.slowMoTimer - rawDt);
     if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - rawDt);
     if (this.hurtFlash > 0) this.hurtFlash = Math.max(0, this.hurtFlash - rawDt * 2.2);
+    if (this.whiteFlash > 0) this.whiteFlash = Math.max(0, this.whiteFlash - rawDt * 1.8);
     if (this.shakeTime > 0) this.shakeTime = Math.max(0, this.shakeTime - rawDt);
 
-    this.elapsed += dt;
-    this.scrollY += dt * (110 + this.epochIndex * 16);
-
-    // 纪元推进与突变三选一
-    const newEpochIdx = Math.min(TOTAL_EPOCHS - 1, Math.floor(this.elapsed / EPOCH_DURATION));
-    if (this.elapsed >= TOTAL_DURATION) {
-      this.finishRun(true);
-      return;
+    // 发育期内推进时间，终局 Boss 战期间锁在 100% 直到分出胜负
+    if (!this.boss || !this.boss.final) {
+      this.elapsed += dt;
     }
-    if (newEpochIdx > this.epochIndex && newEpochIdx !== this.pendingMutEpoch) {
-      this.epochIndex = newEpochIdx;
-      this.pendingMutEpoch = newEpochIdx;
-      const ep = this.getCurrentEpoch();
-      this.mode = "paused";
-      if (this.cb.onMutationPrompt) {
-        this.cb.onMutationPrompt(ep, newEpochIdx + 1, TOTAL_EPOCHS, this.getMutationChoices(ep));
+    this.scrollY += dt * (115 + this.epochIndex * 18);
+
+    // === 终局大灭绝 Boss 触发 ===
+    if (this.elapsed >= TOTAL_DURATION && !this.finalBossSpawned && !this.boss) {
+      this.finalBossSpawned = true;
+      this.epochIndex = TOTAL_EPOCHS - 1;
+      this.spawnBoss(true);
+    }
+
+    // === 纪元切换与突变三选一 ===
+    if (!this.finalBossSpawned && !this.boss) {
+      const newEpochIdx = Math.min(TOTAL_EPOCHS - 1, Math.floor(this.elapsed / EPOCH_DURATION));
+      if (newEpochIdx > this.epochIndex && newEpochIdx !== this.pendingMutEpoch) {
+        this.epochIndex = newEpochIdx;
+        this.pendingMutEpoch = newEpochIdx;
+        const epNext = this.getCurrentEpoch();
+        this.mode = "paused";
+        if (this.cb.onMutationPrompt) {
+          this.cb.onMutationPrompt(epNext, newEpochIdx + 1, TOTAL_EPOCHS, this.getMutationChoices(epNext));
+        }
+        this.emitHud(true);
+        return;
       }
-      this.emitHud(true);
-      return;
     }
 
     // 提前 3.2 秒预报下一个纪元
     const timeInEpoch = this.elapsed - this.epochIndex * EPOCH_DURATION;
-    if (this.epochIndex < TOTAL_EPOCHS - 1 && EPOCH_DURATION - timeInEpoch <= 3.2) {
+    if (!this.boss && !this.finalBossSpawned && this.epochIndex < TOTAL_EPOCHS - 1 && EPOCH_DURATION - timeInEpoch <= 3.2) {
       if (this.warnedNextEpoch !== this.epochIndex + 1) {
         this.warnedNextEpoch = this.epochIndex + 1;
         window.EVO.Audio.warning();
@@ -3018,36 +3603,91 @@ window.EVO = window.EVO || {};
 
     const ep = this.getCurrentEpoch();
 
-    // 玩家左右丝滑追踪 + 纪元横流推力
-    const moveSpeed = 12 + this.traitLevel("flagella") * 2.8 - this.traitLevel("fat") * 0.8;
+    // === 险道与中期 Boss 剧本 ===
+    if (!this.boss) {
+      // 纪元 2 中段：三叶虫盾墙
+      if (this.epochIndex === 1 && timeInEpoch > 5.0 && !this.wallSpawnedForEpoch[1]) {
+        this.wallSpawnedForEpoch[1] = true;
+        this.spawnShieldWall(0.95);
+      }
+      // 纪元 3 前段：热液预警柱 + 纪元 3 尾声中期精英 Boss
+      if (this.epochIndex === 2 && timeInEpoch > 3.2 && !this.beamSpawnedForEpoch[2]) {
+        this.beamSpawnedForEpoch[2] = true;
+        this.spawnBeamVolley(2, true);
+      }
+      if (this.epochIndex === 2 && timeInEpoch > 7.4 && !this.midBossSpawned) {
+        this.midBossSpawned = true;
+        this.spawnBoss(false);
+      }
+      // 纪元 4 中段：冰川窄缝生存航道
+      if (this.epochIndex === 3 && timeInEpoch > 2.6 && !this.canyonSpawnedForEpoch[3]) {
+        this.canyonSpawnedForEpoch[3] = true;
+        this.startIceCanyon(7.0);
+      }
+      // 纪元 5 中段：盾墙 + 陨石预警柱连击
+      if (this.epochIndex === 4 && timeInEpoch > 2.8 && !this.wallSpawnedForEpoch[4]) {
+        this.wallSpawnedForEpoch[4] = true;
+        this.spawnShieldWall(1.25);
+      }
+      if (this.epochIndex === 4 && timeInEpoch > 7.2 && !this.beamSpawnedForEpoch[4]) {
+        this.beamSpawnedForEpoch[4] = true;
+        this.spawnBeamVolley(3, true);
+      }
+    }
+
+    // 玩家左右丝滑追踪 + 横流推力
+    const moveSpeed = 13.5 + this.traitLevel("flagella") * 2.8 - this.traitLevel("fat") * 0.7;
     const currentPush = ep.currentX * Math.max(0.2, 1 - this.traitLevel("flagella") * 0.25 - this.traitLevel("giant") * 0.22);
-    this.targetX = clamp(this.targetX + currentPush * dt * 0.48, 30, this.width - 30);
+    this.targetX = clamp(this.targetX + currentPush * dt * 0.45, 28, this.width - 28);
     this.playerX = lerp(this.playerX, this.targetX, clamp(moveSpeed * dt, 0, 1));
-    this.playerX = clamp(this.playerX, 30, this.width - 30);
+    this.playerX = clamp(this.playerX, 28, this.width - 28);
 
-    // 刷怪、刷食物、刷进化门
-    this.spawnFoodTimer -= dt;
-    if (this.spawnFoodTimer <= 0) {
-      this.spawnFoodTimer = ep.id === "famine" ? 1.05 : 0.72;
-      this.spawnFoodWave(this.rng.int(2, 4));
+    // 冰川窄缝更新与蹭壁伤害
+    if (this.canyonTimer > 0) {
+      this.canyonTimer = Math.max(0, this.canyonTimer - dt);
+      this.canyonPhase += dt * 1.45;
+      this.canyonCenter = this.width / 2 + Math.sin(this.canyonPhase) * (this.width * 0.22);
+      this.canyonHalfGap = this.width * 0.2;
+      this.canyonHitCd = Math.max(0, this.canyonHitCd - dt);
+      const leftWall = this.canyonCenter - this.canyonHalfGap;
+      const rightWall = this.canyonCenter + this.canyonHalfGap;
+      if ((this.playerX < leftWall + 14 || this.playerX > rightWall - 14) && this.canyonHitCd <= 0) {
+        this.canyonHitCd = 0.34;
+        const resist = Math.max(0.45, 1 - this.traitLevel("fat") * 0.22 - this.traitLevel("shell") * 0.14);
+        const loss = Math.max(3, Math.round(this.population * 0.13 * resist));
+        this.losePopulation(loss, "ice_wall");
+        this.addFloat(this.playerX, this.playerY - 36, "-" + formatPop(loss) + " 蹭冰!", "#9be2ff", 16);
+        this.shake(0.18, 5);
+        window.EVO.Audio.hurt();
+        if (this.mode !== "playing") return;
+      }
     }
 
-    this.spawnEnemyTimer -= dt;
-    if (this.spawnEnemyTimer <= 0) {
-      this.spawnEnemyTimer = Math.max(0.75, 1.85 - this.epochIndex * 0.2);
-      this.spawnEnemyWave();
+    // 非 Boss / 非冰川窄缝期间正常刷食物、怪和进化门
+    if (!this.boss) {
+      this.spawnFoodTimer -= dt;
+      if (this.spawnFoodTimer <= 0) {
+        this.spawnFoodTimer = ep.id === "famine" ? 1.0 : 0.72;
+        this.spawnFoodWave(this.rng.int(2, 4));
+      }
+      if (this.canyonTimer <= 0) {
+        this.spawnEnemyTimer -= dt;
+        if (this.spawnEnemyTimer <= 0) {
+          this.spawnEnemyTimer = Math.max(0.7, 1.65 - this.epochIndex * 0.18);
+          this.spawnEnemyWave();
+        }
+        this.spawnGateTimer -= dt;
+        if (this.spawnGateTimer <= 0) {
+          this.spawnGateTimer = 4.35;
+          this.spawnGatePair();
+        }
+      }
     }
 
-    this.spawnGateTimer -= dt;
-    if (this.spawnGateTimer <= 0) {
-      this.spawnGateTimer = 4.65;
-      this.spawnGatePair();
-    }
-
-    // 真正的 G×E 环境代谢与适合度反噬
-    if (ep.drainRate > 0) {
+    // 环境代谢与 G×E 适合度反噬
+    if (ep.drainRate > 0 && !this.boss) {
       const fitness = this.computeFitness(ep.envKey);
-      const effectiveDrain = Math.max(0, ep.drainRate - fitness * 0.022);
+      const effectiveDrain = Math.max(0, ep.drainRate - fitness * 0.021);
       if (effectiveDrain > 0.008) {
         this.drainAcc += this.population * effectiveDrain * dt;
         if (this.drainAcc >= 1) {
@@ -3057,7 +3697,7 @@ window.EVO = window.EVO || {};
           if (this.mode !== "playing") return;
           this.drainFloatTimer -= dt;
           if (this.drainFloatTimer <= 0 && drop >= 2) {
-            this.drainFloatTimer = 0.95;
+            this.drainFloatTimer = 1.0;
             const envName = window.EVO.Data.ENV_LABELS[ep.envKey] || "灾难";
             this.addFloat(this.playerX + this.rng.range(-24, 24), this.playerY - 34, "-" + drop + " " + envName, "#ff8fa3", 13);
           }
@@ -3066,11 +3706,13 @@ window.EVO = window.EVO || {};
     }
 
     this.updateWeapons(dt);
+    if (this.boss) this.updateBoss(dt);
+    if (this.mode !== "playing") return;
 
     const swarm = this.getSwarmMetrics();
     const magnetRange = swarm.hitRadius + 38 + this.traitLevel("tentacle") * 45 + this.traitLevel("bioLight") * 40;
 
-    // 食物移动与吸附
+    // 营养粒
     for (let i = this.foods.length - 1; i >= 0; i--) {
       const f = this.foods[i];
       const dx = this.playerX - f.x;
@@ -3098,42 +3740,158 @@ window.EVO = window.EVO || {};
     for (let i = this.gates.length - 1; i >= 0; i--) {
       const g = this.gates[i];
       g.y += g.vy * dt;
+      if (g.left.hitFlash > 0) g.left.hitFlash = Math.max(0, g.left.hitFlash - dt);
+      if (g.right.hitFlash > 0) g.right.hitFlash = Math.max(0, g.right.hitFlash - dt);
       if (!g.passed && g.y >= this.playerY - 26 && g.y <= this.playerY + 34) {
         g.passed = true;
-        const pick = this.playerX < this.width / 2 ? g.left : g.right;
-        this.resolveGate(pick);
+        const side = this.playerX < this.width / 2 ? "left" : "right";
+        if (g.spikeSide === side) {
+          const spikeLoss = Math.max(3, Math.round(this.population * 0.22));
+          this.losePopulation(spikeLoss, "predation");
+          this.addFloat(this.playerX, this.playerY - 62, "-" + formatPop(spikeLoss) + " 尖刺!", "#ff5d73", 16);
+          if (this.mode !== "playing") return;
+        }
+        this.resolveGate(side === "left" ? g.left : g.right);
+        if (this.mode !== "playing") return;
       }
       if (g.y > this.height + 100) this.gates.splice(i, 1);
     }
 
-    // 弹丸
+    // 三叶虫盾墙
+    for (let i = this.walls.length - 1; i >= 0; i--) {
+      const w = this.walls[i];
+      w.y += w.vy * dt;
+      for (let s = 0; s < w.segs.length; s++) {
+        const seg = w.segs[s];
+        if (seg.hitFlash > 0) seg.hitFlash = Math.max(0, seg.hitFlash - dt);
+        if (!seg.broken && w.y + w.h >= this.playerY - 20 && w.y <= this.playerY + 24) {
+          if (this.playerX >= seg.x - 10 && this.playerX <= seg.x + seg.w + 10) {
+            seg.broken = true;
+            const loss = seg.weak
+              ? Math.max(2, Math.round(this.population * 0.08))
+              : Math.max(8, Math.round(this.population * 0.34));
+            this.losePopulation(loss, "shield_wall");
+            this.addFloat(this.playerX, this.playerY - 38, "-" + formatPop(loss) + (seg.weak ? " 破口!" : " 撞墙!"), "#ff6b81", 18);
+            this.spawnBurst(this.playerX, w.y + w.h / 2, seg.weak ? "#4df7d8" : "#f7ca72", 18);
+            this.shake(0.28, seg.weak ? 4 : 9);
+            window.EVO.Audio.wallCrack();
+            if (this.mode !== "playing") return;
+          }
+        }
+      }
+      if (w.y > this.height + 60) this.walls.splice(i, 1);
+    }
+
+    // 预警热液柱 / 陨石列
+    for (let i = this.beams.length - 1; i >= 0; i--) {
+      const bm = this.beams[i];
+      if (!bm.active) {
+        bm.warnTimer -= dt;
+        if (bm.warnTimer <= 0) {
+          bm.active = true;
+          this.shake(0.2, 5);
+          window.EVO.Audio.beamBoom();
+        }
+      } else {
+        bm.activeTimer -= dt;
+        if (!bm.didHit && this.playerX >= bm.x - 8 && this.playerX <= bm.x + bm.w + 8) {
+          bm.didHit = true;
+          const loss = Math.max(6, Math.round(this.population * 0.32));
+          this.losePopulation(loss, "beam");
+          this.addFloat(this.playerX, this.playerY - 40, "-" + formatPop(loss) + " 灼烧!", "#ff9f43", 19);
+          this.spawnBurst(this.playerX, this.playerY, "#ff9f43", 22);
+          if (this.mode !== "playing") return;
+        }
+        if (bm.activeTimer <= 0) this.beams.splice(i, 1);
+      }
+    }
+
+    // 弹丸命中：敌人 / 盾墙 / Boss / 可射击充能门！
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i];
       p.x += p.vx * dt;
       p.y += p.vy * dt;
-      let hit = false;
-      for (let j = 0; j < this.enemies.length; j++) {
-        const e = this.enemies[j];
-        if (!e.dead && Math.hypot(p.x - e.x, p.y - e.y) < p.r + e.r) {
-          this.damageEnemy(e, p.dmg, p.color);
-          p.pierce -= 1;
-          if (p.pierce <= 0) {
-            hit = true;
-            break;
+      let consumed = false;
+
+      // 命中 Boss
+      if (this.boss && Math.hypot(p.x - this.boss.x, p.y - this.boss.y) < p.r + this.boss.r) {
+        this.damageBoss(p.dmg, p.color);
+        this.projectiles.splice(i, 1);
+        if (this.mode !== "playing") return;
+        continue;
+      }
+
+      // 命中充能门
+      if (!consumed) {
+        for (let gIdx = 0; gIdx < this.gates.length; gIdx++) {
+          const g = this.gates[gIdx];
+          if (!g.passed && Math.abs(p.y - g.y) < 30) {
+            const opt = p.x < this.width / 2 ? g.left : g.right;
+            if (opt.kind === "charge") {
+              this.damageChargeGate(opt, p.dmg);
+              this.spawnBurst(p.x, p.y, opt.color, 3);
+              consumed = true;
+              break;
+            }
           }
         }
       }
-      if (hit || p.y < -30) this.projectiles.splice(i, 1);
+
+      // 命中盾墙
+      if (!consumed) {
+        for (let wIdx = 0; wIdx < this.walls.length; wIdx++) {
+          const w = this.walls[wIdx];
+          if (p.y >= w.y && p.y <= w.y + w.h) {
+            for (let sIdx = 0; sIdx < w.segs.length; sIdx++) {
+              const seg = w.segs[sIdx];
+              if (!seg.broken && p.x >= seg.x && p.x <= seg.x + seg.w) {
+                seg.hp -= p.dmg;
+                seg.hitFlash = 0.1;
+                if (seg.hp <= 0) {
+                  seg.broken = true;
+                  this.spawnBurst(seg.x + seg.w / 2, w.y + w.h / 2, seg.weak ? "#4df7d8" : "#ffd166", 18);
+                  this.addFloat(seg.x + seg.w / 2, w.y, "破防!", "#4df7d8", 15);
+                  window.EVO.Audio.wallCrack();
+                }
+                consumed = true;
+                break;
+              }
+            }
+          }
+          if (consumed) break;
+        }
+      }
+
+      // 命中普通敌人
+      if (!consumed) {
+        for (let j = 0; j < this.enemies.length; j++) {
+          const e = this.enemies[j];
+          if (!e.dead && Math.hypot(p.x - e.x, p.y - e.y) < p.r + e.r) {
+            this.damageEnemy(e, p.dmg, p.color);
+            p.pierce -= 1;
+            if (p.pierce <= 0) {
+              consumed = true;
+              break;
+            }
+          }
+        }
+      }
+
+      if (consumed || p.y < -30) this.projectiles.splice(i, 1);
     }
 
-    // 酸雾
+    // 酸雾（对敌人和 Boss 都生效！）
     for (let i = this.acids.length - 1; i >= 0; i--) {
       const a = this.acids[i];
       a.life -= dt;
       a.tick -= dt;
       if (a.tick <= 0) {
         a.tick = 0.24;
-        const dmg = 3 + this.traitLevel("venom") * 2.2;
+        const dmg = 3.2 + this.traitLevel("venom") * 2.2;
+        if (this.boss && Math.hypot(this.boss.x - a.x, this.boss.y - a.y) < a.r + this.boss.r) {
+          this.damageBoss(dmg * 1.15, "#b7ff4a");
+          if (this.mode !== "playing") return;
+        }
         for (let j = 0; j < this.enemies.length; j++) {
           const e = this.enemies[j];
           if (!e.dead && Math.hypot(e.x - a.x, e.y - a.y) < a.r + e.r) {
@@ -3150,7 +3908,7 @@ window.EVO = window.EVO || {};
       if (this.lightning[i].life <= 0) this.lightning.splice(i, 1);
     }
 
-    // 敌人移动与碰撞
+    // 敌人移动与碰撞（修复：撞怪不再白赚正收益！）
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const e = this.enemies[i];
       if (e.dead) {
@@ -3159,8 +3917,7 @@ window.EVO = window.EVO || {};
       }
       e.hitFlash = Math.max(0, e.hitFlash - dt);
       e.y += e.vy * dt;
-      e.x += (e.vx + ep.currentX * 0.25) * dt;
-      // 深海鮟鱇牵引
+      e.x += (e.vx + ep.currentX * 0.22) * dt;
       if (this.hasSynergy("angler") && e.y > 0 && e.y < this.playerY) {
         const dx = this.playerX - e.x;
         e.x += clamp(dx, -90, 90) * dt * 0.7;
@@ -3169,26 +3926,21 @@ window.EVO = window.EVO || {};
 
       const dist = Math.hypot(e.x - this.playerX, e.y - this.playerY);
       if (dist < swarm.hitRadius + e.r * 0.75) {
-        const prevBottleneckCount = this.bottleneckCharges;
-        const armorMult = Math.max(0.28, 1 - this.traitLevel("shell") * 0.24 - this.traitLevel("fat") * 0.12 - this.traitLevel("giant") * 0.14);
-        // 巨兽/厚甲可以直接撞碎普通怪！
-        if (!e.apex && (this.traitLevel("giant") > 0 || this.traitLevel("shell") >= 2 || this.population > e.dmg * 5)) {
-          this.damageEnemy(e, e.hp + 10, "#ffd166");
-          const scratch = Math.max(1, Math.round(e.dmg * armorMult * 0.35));
-          this.losePopulation(scratch, "predation");
-          this.shake(0.14, 4);
-          if (this.mode !== "playing" || this.bottleneckCharges !== prevBottleneckCount) break;
-        } else {
-          const loss = Math.max(1, Math.round(e.dmg * armorMult));
-          this.losePopulation(loss, "predation");
-          this.addFloat(this.playerX, this.playerY - 34, "-" + loss, "#ff5d73", 17);
-          this.spawnBurst(e.x, e.y, "#ff5d73", 14);
-          this.shake(0.25, 7);
-          window.EVO.Audio.hurt();
-          if (this.mode !== "playing" || this.bottleneckCharges !== prevBottleneckCount) break;
-          this.enemies.splice(i, 1);
-          continue;
+        const prevCharges = this.bottleneckCharges;
+        const armorMult = Math.max(0.35, 1 - this.traitLevel("shell") * 0.22 - this.traitLevel("fat") * 0.12 - this.traitLevel("giant") * 0.12);
+        const canCrush = !e.apex && (this.traitLevel("giant") > 0 || this.traitLevel("shell") >= 2);
+        const loss = canCrush ? Math.max(2, Math.round(e.dmg * armorMult * 0.6)) : Math.max(3, Math.round(e.dmg * armorMult));
+        if (canCrush) {
+          this.damageEnemy(e, e.hp + 10, "#ffd166", true); // skipReward = true，不白赚！
         }
+        this.losePopulation(loss, "predation");
+        this.addFloat(this.playerX, this.playerY - 34, "-" + loss, "#ff5d73", 17);
+        this.spawnBurst(e.x, e.y, "#ff5d73", 14);
+        this.shake(0.24, 6);
+        window.EVO.Audio.hurt();
+        if (this.mode !== "playing" || this.bottleneckCharges !== prevCharges) break;
+        this.enemies.splice(i, 1);
+        continue;
       }
 
       if (e.y > this.height + 60) this.enemies.splice(i, 1);
@@ -3234,6 +3986,7 @@ window.EVO = window.EVO || {};
 
   EvoEngine.prototype.finishRun = function (survived) {
     this.mode = "ended";
+    if (this.cb.onBoss) this.cb.onBoss(null);
     const years = survived ? 10.0 : clamp((this.elapsed / TOTAL_DURATION) * 10, 0.1, 9.9);
     const cause = survived ? "win" : this.lastCause;
     const copy = window.EVO.Data.generateArchiveCopy({
@@ -3243,6 +3996,9 @@ window.EVO = window.EVO || {};
       cause: cause,
       years: years,
       peakPop: this.peakPop,
+      bossName: this.lastBossName,
+      bossRemainPct: this.lastBossRemainPct,
+      bossKillSec: this.lastBossKillSec,
     });
     const rec = window.EVO.Storage.recordRun(copy.endingId, years, this.peakPop);
     if (survived) window.EVO.Audio.win();
@@ -3270,6 +4026,9 @@ window.EVO = window.EVO || {};
         cnName: copy.cnName,
         latin: copy.latin,
         quip: copy.quip,
+        bossName: this.lastBossName,
+        bossRemainPct: this.lastBossRemainPct,
+        bossKillSec: this.lastBossKillSec,
         isNewEnding: rec.isNewEnding,
         unlockedCount: rec.state.unlockedEndings.length,
       });
@@ -3284,9 +4043,9 @@ window.EVO = window.EVO || {};
     const yearsLeft = Math.max(0, 10 - (this.elapsed / TOTAL_DURATION) * 10);
     this.cb.onHud({
       population: this.population,
-      eraText: yearsLeft <= 0.05 ? "现代 · 0.0 亿年" : yearsLeft.toFixed(1) + " 亿年前",
+      eraText: this.boss && this.boss.final ? "终局决战 · 大灭绝" : yearsLeft <= 0.05 ? "现代 · 0.0 亿年" : yearsLeft.toFixed(1) + " 亿年前",
       progress: clamp((this.elapsed / TOTAL_DURATION) * 100, 0, 100),
-      epochName: ep.name,
+      epochName: this.canyonTimer > 0 ? ep.name + " · 冰川裂缝" : ep.name,
       traits: this.traits,
       synergies: this.synergies,
     });
@@ -3299,20 +4058,19 @@ window.EVO = window.EVO || {};
     const ep = this.getCurrentEpoch();
 
     ctx.save();
-    // 微震屏
     if (this.shakeTime > 0) {
       const s = this.shakeAmp * (this.shakeTime / 0.35);
       ctx.translate((Math.random() - 0.5) * s * 2, (Math.random() - 0.5) * s * 2);
     }
 
-    // 1. 深海纪元渐变背景
+    // 1. 深海渐变背景
     const bg = ctx.createLinearGradient(0, 0, 0, H);
     bg.addColorStop(0, ep.bgTop);
     bg.addColorStop(1, ep.bgBottom);
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
-    // 顶部阳光焦散光束（有光纪元才显示）
+    // 光束
     if (ep.hasLight) {
       ctx.save();
       for (let i = 0; i < 3; i++) {
@@ -3332,7 +4090,7 @@ window.EVO = window.EVO || {};
       ctx.restore();
     }
 
-    // 纵深海洋流线
+    // 流线
     ctx.strokeStyle = ep.id === "wild_current" ? "rgba(140, 225, 255, 0.22)" : "rgba(120, 230, 255, 0.08)";
     ctx.lineWidth = ep.id === "wild_current" ? 2 : 1;
     const stride = 76;
@@ -3344,7 +4102,7 @@ window.EVO = window.EVO || {};
       ctx.stroke();
     }
 
-    // 环境漂浮微粒（雪花/气泡/枯尘）
+    // 微粒
     for (let i = 0; i < this.ambient.length; i++) {
       const a = this.ambient[i];
       ctx.fillStyle =
@@ -3360,7 +4118,50 @@ window.EVO = window.EVO || {};
       ctx.fill();
     }
 
-    // 2. 酸雾池
+    // 冰川窄缝墙壁
+    if (this.canyonTimer > 0) {
+      const lw = Math.max(0, this.canyonCenter - this.canyonHalfGap);
+      const rx = Math.min(W, this.canyonCenter + this.canyonHalfGap);
+      ctx.fillStyle = "rgba(130, 218, 255, 0.34)";
+      ctx.fillRect(0, 0, lw, H);
+      ctx.fillRect(rx, 0, W - rx, H);
+      ctx.strokeStyle = "#d9f6ff";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(lw, 0);
+      ctx.lineTo(lw, H);
+      ctx.moveTo(rx, 0);
+      ctx.lineTo(rx, H);
+      ctx.stroke();
+    }
+
+    // 预警热液柱 / 陨石列
+    for (let i = 0; i < this.beams.length; i++) {
+      const bm = this.beams[i];
+      if (!bm.active) {
+        const pct = 1 - bm.warnTimer / bm.warnMax;
+        ctx.fillStyle = "rgba(255, 72, 92, " + (0.12 + pct * 0.22) + ")";
+        ctx.fillRect(bm.x, 0, bm.w, H);
+        ctx.strokeStyle = "rgba(255, 110, 128, 0.85)";
+        ctx.setLineDash([10, 8]);
+        ctx.lineWidth = 2;
+        ctx.strokeRect(bm.x, 2, bm.w, H - 4);
+        ctx.setLineDash([]);
+        ctx.fillStyle = "rgba(255, 180, 110, 0.9)";
+        ctx.font = "900 18px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("⚠", bm.x + bm.w / 2, H * 0.48);
+      } else {
+        const g = ctx.createLinearGradient(bm.x, 0, bm.x + bm.w, 0);
+        g.addColorStop(0, "rgba(255, 120, 40, 0.2)");
+        g.addColorStop(0.5, "rgba(255, 238, 160, 0.92)");
+        g.addColorStop(1, "rgba(255, 120, 40, 0.2)");
+        ctx.fillStyle = g;
+        ctx.fillRect(bm.x, 0, bm.w, H);
+      }
+    }
+
+    // 酸雾
     for (let i = 0; i < this.acids.length; i++) {
       const a = this.acids[i];
       const alpha = (a.life / a.maxLife) * 0.48;
@@ -3374,7 +4175,7 @@ window.EVO = window.EVO || {};
       ctx.fill();
     }
 
-    // 3. 营养粒
+    // 营养粒
     for (let i = 0; i < this.foods.length; i++) {
       const f = this.foods[i];
       ctx.fillStyle = "hsla(" + f.hue + ", 95%, 68%, 0.92)";
@@ -3387,17 +4188,27 @@ window.EVO = window.EVO || {};
       ctx.fill();
     }
 
-    // 4. 进化双门
+    // 进化双门
     for (let i = 0; i < this.gates.length; i++) {
       this.drawGatePair(ctx, this.gates[i]);
     }
 
-    // 5. 敌人掠食者
+    // 三叶虫盾墙
+    for (let i = 0; i < this.walls.length; i++) {
+      this.drawShieldWall(ctx, this.walls[i]);
+    }
+
+    // 敌人
     for (let i = 0; i < this.enemies.length; i++) {
       this.drawEnemy(ctx, this.enemies[i]);
     }
 
-    // 6. 弹丸
+    // Boss
+    if (this.boss) {
+      this.drawBoss(ctx, this.boss);
+    }
+
+    // 弹丸
     for (let i = 0; i < this.projectiles.length; i++) {
       const p = this.projectiles[i];
       ctx.fillStyle = p.color;
@@ -3413,7 +4224,7 @@ window.EVO = window.EVO || {};
       ctx.fill();
     }
 
-    // 7. 连锁闪电
+    // 闪电
     for (let i = 0; i < this.lightning.length; i++) {
       const l = this.lightning[i];
       ctx.strokeStyle = "rgba(150, 240, 255, " + l.life / l.maxLife + ")";
@@ -3431,10 +4242,10 @@ window.EVO = window.EVO || {};
       ctx.stroke();
     }
 
-    // 8. 玩家细胞群
+    // 玩家细胞群
     this.drawPlayerSwarm(ctx);
 
-    // 9. 粒子与飘字
+    // 粒子与飘字
     for (let i = 0; i < this.particles.length; i++) {
       const p = this.particles[i];
       ctx.globalAlpha = clamp(p.life / p.maxLife, 0, 1);
@@ -3457,12 +4268,12 @@ window.EVO = window.EVO || {};
     }
     ctx.globalAlpha = 1;
 
-    // 10. 无光深渊聚光遮罩 / 环境色温覆层
+    // 暗渊聚光 / 色温覆层
     if (ep.id === "dark_abyss") {
-      const lightR = 135 + this.traitLevel("bioLight") * 95;
+      const lightR = 140 + this.traitLevel("bioLight") * 95;
       const mask = ctx.createRadialGradient(this.playerX, this.playerY, lightR * 0.25, this.playerX, this.playerY, lightR * 1.9);
       mask.addColorStop(0, "rgba(0, 0, 0, 0)");
-      mask.addColorStop(1, "rgba(1, 3, 10, 0.8)");
+      mask.addColorStop(1, "rgba(1, 3, 10, 0.78)");
       ctx.fillStyle = mask;
       ctx.fillRect(0, 0, W, H);
     } else if (ep.tint) {
@@ -3470,18 +4281,21 @@ window.EVO = window.EVO || {};
       ctx.fillRect(0, 0, W, H);
     }
 
-    // 受伤红边反馈
     if (this.hurtFlash > 0) {
-      ctx.strokeStyle = "rgba(255, 76, 102, " + this.hurtFlash * 0.65 + ")";
+      ctx.strokeStyle = "rgba(255, 76, 102, " + this.hurtFlash * 0.7 + ")";
       ctx.lineWidth = 18;
       ctx.strokeRect(0, 0, W, H);
     }
 
-    // 瓶颈效应慢动作聚焦暗角
+    if (this.whiteFlash > 0) {
+      ctx.fillStyle = "rgba(255, 252, 232, " + this.whiteFlash * 0.78 + ")";
+      ctx.fillRect(0, 0, W, H);
+    }
+
     if (this.slowMoTimer > 0) {
       const focusGrad = ctx.createRadialGradient(this.playerX, this.playerY, 44, this.playerX, this.playerY, Math.max(W, H) * 0.65);
       focusGrad.addColorStop(0, "rgba(255, 143, 163, 0)");
-      focusGrad.addColorStop(1, "rgba(38, 6, 18, " + Math.min(0.6, this.slowMoTimer * 0.6) + ")");
+      focusGrad.addColorStop(1, "rgba(38, 6, 18, " + Math.min(0.55, this.slowMoTimer * 0.55) + ")");
       ctx.fillStyle = focusGrad;
       ctx.fillRect(0, 0, W, H);
     }
@@ -3491,24 +4305,32 @@ window.EVO = window.EVO || {};
 
   EvoEngine.prototype.drawGatePair = function (ctx, g) {
     const W = this.width;
-    const h = 58;
+    const h = 62;
     const pad = 12;
     const gap = 8;
     const halfW = (W - pad * 2 - gap) / 2;
     const opts = [
-      { x: pad, data: g.left },
-      { x: pad + halfW + gap, data: g.right },
+      { x: pad, side: "left", data: g.left },
+      { x: pad + halfW + gap, side: "right", data: g.right },
     ];
-    const alpha = g.passed ? 0.28 : 0.94;
+    const alpha = g.passed ? 0.25 : 0.96;
     ctx.save();
     ctx.globalAlpha = alpha;
     opts.forEach(function (item) {
       const d = item.data;
       const x = item.x;
       const y = g.y - h / 2;
-      ctx.fillStyle = "rgba(8, 28, 46, 0.78)";
+      const isCharge = d.kind === "charge";
+      const isTrap = d.kind === "trap";
+      ctx.fillStyle = d.hitFlash > 0
+        ? "rgba(255, 255, 255, 0.35)"
+        : isTrap
+        ? "rgba(92, 14, 28, 0.85)"
+        : isCharge && d.val < 0
+        ? "rgba(74, 18, 30, 0.84)"
+        : "rgba(8, 28, 46, 0.82)";
       ctx.strokeStyle = d.color;
-      ctx.lineWidth = 2.4;
+      ctx.lineWidth = isCharge ? 3 : 2.4;
       ctx.beginPath();
       ctx.moveTo(x + 14, y);
       ctx.arcTo(x + halfW, y, x + halfW, y + h, 14);
@@ -3519,21 +4341,131 @@ window.EVO = window.EVO || {};
       ctx.fill();
       ctx.stroke();
 
-      // 发光顶部光带
-      ctx.fillStyle = d.color;
-      ctx.globalAlpha = alpha * 0.24;
-      ctx.fillRect(x + 8, y + 4, halfW - 16, 10);
-      ctx.globalAlpha = alpha;
+      // 可射击充能门底部进度条
+      if (isCharge) {
+        const pct = clamp((d.val - d.minVal) / (d.maxVal - d.minVal), 0, 1);
+        ctx.fillStyle = "rgba(0,0,0,0.45)";
+        ctx.fillRect(x + 10, y + h - 9, halfW - 20, 5);
+        ctx.fillStyle = d.upgraded ? "#ffd166" : d.val >= 0 ? "#4df7d8" : "#ff5d73";
+        ctx.fillRect(x + 10, y + h - 9, (halfW - 20) * pct, 5);
+      }
 
       ctx.textAlign = "center";
       ctx.fillStyle = "#ffffff";
       ctx.font = "800 17px -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif";
-      ctx.fillText(d.icon + " " + d.label, x + halfW / 2, y + 29, halfW - 14);
+      ctx.fillText(d.icon + " " + d.label, x + halfW / 2, y + 27, halfW - 14);
 
       ctx.fillStyle = d.color;
       ctx.font = "700 11px -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif";
-      ctx.fillText(d.sub, x + halfW / 2, y + 47, halfW - 14);
+      ctx.fillText(d.sub, x + halfW / 2, y + 45, halfW - 14);
+
+      // 风险门前方尖刺守卫
+      if (g.spikeSide === item.side && !g.passed) {
+        const sx = x + halfW / 2;
+        const sy = y + h + 16;
+        ctx.fillStyle = "#ff4757";
+        ctx.beginPath();
+        for (let k = 0; k < 10; k++) {
+          const a = (k / 10) * Math.PI * 2;
+          const r = k % 2 === 0 ? 11 : 5;
+          if (k === 0) ctx.moveTo(sx + Math.cos(a) * r, sy + Math.sin(a) * r);
+          else ctx.lineTo(sx + Math.cos(a) * r, sy + Math.sin(a) * r);
+        }
+        ctx.closePath();
+        ctx.fill();
+      }
     });
+    ctx.restore();
+  };
+
+  EvoEngine.prototype.drawShieldWall = function (ctx, w) {
+    for (let i = 0; i < w.segs.length; i++) {
+      const seg = w.segs[i];
+      if (seg.broken) continue;
+      ctx.fillStyle = seg.hitFlash > 0 ? "#ffffff" : seg.weak ? "rgba(38, 128, 134, 0.9)" : "rgba(116, 46, 28, 0.92)";
+      ctx.strokeStyle = seg.weak ? "#7affea" : "#f7ca72";
+      ctx.lineWidth = seg.weak ? 2.8 : 2;
+      ctx.fillRect(seg.x, w.y, seg.w, w.h);
+      ctx.strokeRect(seg.x, w.y, seg.w, w.h);
+      // 血条
+      const pct = clamp(seg.hp / seg.maxHp, 0, 1);
+      ctx.fillStyle = "rgba(0,0,0,0.45)";
+      ctx.fillRect(seg.x + 5, w.y + w.h - 9, seg.w - 10, 5);
+      ctx.fillStyle = seg.weak ? "#4df7d8" : "#ff8f5c";
+      ctx.fillRect(seg.x + 5, w.y + w.h - 9, (seg.w - 10) * pct, 5);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "800 12px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(seg.weak ? "破口" : "厚甲", seg.x + seg.w / 2, w.y + 23);
+    }
+  };
+
+  EvoEngine.prototype.drawBoss = function (ctx, b) {
+    // 中期巨虾俯冲预警红带
+    if (b.lungeState === "warn") {
+      ctx.fillStyle = "rgba(255, 62, 92, 0.2)";
+      ctx.fillRect(b.lungeX - 38, b.y, 76, this.height - b.y);
+      ctx.strokeStyle = "#ff5d73";
+      ctx.setLineDash([8, 8]);
+      ctx.lineWidth = 2;
+      ctx.strokeRect(b.lungeX - 38, b.y, 76, this.height - b.y);
+      ctx.setLineDash([]);
+    }
+
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    const pulse = 1 + Math.sin(this.globalTime * (b.enraged ? 11 : 5.5)) * 0.055;
+    const r = b.r * pulse;
+
+    // 狂暴光环
+    const glow = ctx.createRadialGradient(0, 0, r * 0.3, 0, 0, r * 2.1);
+    glow.addColorStop(0, b.enraged ? "rgba(255, 72, 92, 0.45)" : "rgba(180, 120, 255, 0.25)");
+    glow.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 2.1, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 巨型外棘甲壳
+    ctx.fillStyle = b.hitFlash > 0 ? "#ffffff" : b.core;
+    ctx.strokeStyle = b.enraged ? "#ffd166" : b.color;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    const spikes = b.final ? 14 : 10;
+    for (let i = 0; i < spikes * 2; i++) {
+      const a = (i / (spikes * 2)) * Math.PI * 2 + this.globalTime * (b.enraged ? 1.5 : 0.7);
+      const rad = i % 2 === 0 ? r * 1.18 : r * 0.86;
+      if (i === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+      else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // 巨眼
+    const eyeY = -r * 0.05;
+    [-1, 1].forEach(function (side) {
+      ctx.fillStyle = "#fff5d6";
+      ctx.beginPath();
+      ctx.arc(side * r * 0.34, eyeY, r * 0.22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = b.enraged ? "#ff2244" : "#18041c";
+      ctx.beginPath();
+      ctx.arc(side * r * 0.34, eyeY + r * 0.04, r * 0.11, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // 巨牙
+    ctx.fillStyle = "#fff6f7";
+    for (let k = -1; k <= 1; k++) {
+      ctx.beginPath();
+      ctx.moveTo(k * r * 0.26 - 8, r * 0.42);
+      ctx.lineTo(k * r * 0.26, r * 0.72);
+      ctx.lineTo(k * r * 0.26 + 8, r * 0.42);
+      ctx.closePath();
+      ctx.fill();
+    }
+
     ctx.restore();
   };
 
@@ -3543,7 +4475,6 @@ window.EVO = window.EVO || {};
     const pulse = 1 + Math.sin(this.globalTime * 7 + e.phase) * 0.06;
     const r = e.r * pulse;
 
-    // 凶恶刺棘轮廓
     ctx.fillStyle = e.hitFlash > 0 ? "#ffffff" : e.apex ? "#ff385c" : "#c73866";
     ctx.beginPath();
     const spikes = e.apex ? 10 : 7;
@@ -3556,14 +4487,12 @@ window.EVO = window.EVO || {};
     ctx.closePath();
     ctx.fill();
 
-    // 邪恶黄眼
     ctx.fillStyle = e.apex ? "#fff06b" : "#ffdae2";
     ctx.beginPath();
     ctx.arc(-r * 0.28, r * 0.08, Math.max(2.4, r * 0.17), 0, Math.PI * 2);
     ctx.arc(r * 0.28, r * 0.08, Math.max(2.4, r * 0.17), 0, Math.PI * 2);
     ctx.fill();
 
-    // 简洁血条（只有巨兽或受伤怪显示）
     if (e.apex || e.hp < e.maxHp) {
       const bw = r * 1.6;
       const pct = clamp(e.hp / e.maxHp, 0, 1);
@@ -3582,7 +4511,6 @@ window.EVO = window.EVO || {};
     ctx.save();
     if (blink) ctx.globalAlpha = 0.65;
 
-    // 群体外圈微弱保护光环
     if (count > 3) {
       const halo = ctx.createRadialGradient(this.playerX, this.playerY, swarm.spread * 0.15, this.playerX, this.playerY, swarm.spread * 1.18);
       halo.addColorStop(0, "hsla(" + this.hue + ", 88%, 62%, 0.16)");
@@ -3593,7 +4521,6 @@ window.EVO = window.EVO || {};
       ctx.fill();
     }
 
-    // 黄金角排布多个代表细胞，中间那只始终是“主角代表”
     for (let i = count - 1; i >= 0; i--) {
       let cx = this.playerX;
       let cy = this.playerY;
@@ -3617,7 +4544,6 @@ window.EVO = window.EVO || {};
       });
     }
 
-    // 虫群头顶悬浮数量胶囊（视觉膨胀爽感！）
     if (this.mode === "playing" && this.population >= 2) {
       const label = formatPop(this.population);
       ctx.font = "900 13px -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif";
@@ -3668,6 +4594,10 @@ window.EVO = window.EVO || {};
   const hudProgress = qs("hud-progress");
   const hudEpochName = qs("hud-epoch-name");
   const hudTraits = qs("hud-traits");
+  const bossHud = qs("boss-hud");
+  const bossNameEl = qs("boss-name");
+  const bossHpText = qs("boss-hp-text");
+  const bossBarFill = qs("boss-bar-fill");
   const envWarning = qs("env-warning");
   const banner = qs("banner");
   const bannerTag = qs("banner-tag");
@@ -3718,10 +4648,10 @@ window.EVO = window.EVO || {};
     }, 2600);
   }
 
-  function renderMutationModal(epoch, epochNum, totalEpochs, choices) {
-    mutationEraPill.textContent = "纪元 " + epochNum + "/" + totalEpochs + " · 突变选择";
-    mutationTitle.textContent = "前方：" + epoch.name;
-    mutationForecast.textContent = epoch.forecast;
+  function renderMutationModal(epoch, epochNum, totalEpochs, choices, customTag) {
+    mutationEraPill.textContent = customTag || "纪元 " + epochNum + "/" + totalEpochs + " · 突变选择";
+    mutationTitle.textContent = customTag ? "奖励三选一" : "前方：" + epoch.name;
+    mutationForecast.textContent = customTag ? "当前纪元：" + epoch.name + " · " + epoch.forecast : epoch.forecast;
     mutationGrid.innerHTML = "";
 
     choices.forEach(function (item) {
@@ -3834,16 +4764,31 @@ window.EVO = window.EVO || {};
         envWarning.classList.remove("hidden");
       }
     },
+    onBoss: function (info) {
+      if (!info) {
+        bossHud.classList.add("hidden");
+        bossHud.classList.remove("enraged");
+        return;
+      }
+      bossNameEl.textContent = info.name + (info.enraged ? " · 狂暴" : "");
+      const pct = Math.max(0, Math.min(100, info.pct));
+      bossHpText.textContent = Math.ceil(pct) + "%";
+      bossBarFill.style.width = pct.toFixed(1) + "%";
+      bossHud.classList.remove("hidden");
+      if (info.enraged) bossHud.classList.add("enraged");
+      else bossHud.classList.remove("enraged");
+    },
     onBanner: function (tag, title, sub, kind) {
       showBanner(tag, title, sub, kind);
     },
-    onMutationPrompt: function (epoch, num, total, choices) {
+    onMutationPrompt: function (epoch, num, total, choices, customTag) {
       envWarning.classList.add("hidden");
-      renderMutationModal(epoch, num, total, choices);
+      renderMutationModal(epoch, num, total, choices, customTag);
     },
     onEnd: function (report) {
       lastReport = report;
       envWarning.classList.add("hidden");
+      bossHud.classList.add("hidden");
       banner.classList.add("hidden");
       window.EVO.Card.render(cardCanvas, report);
       resultCodexTip.textContent =
@@ -3859,6 +4804,7 @@ window.EVO = window.EVO || {};
     mutationModal.classList.add("hidden");
     hud.classList.remove("hidden");
     envWarning.classList.add("hidden");
+    bossHud.classList.add("hidden");
     banner.classList.add("hidden");
     engine.beginRun(reuseSeed);
   }
