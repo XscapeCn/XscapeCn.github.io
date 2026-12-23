@@ -229,6 +229,67 @@ body {
   background: rgba(54, 34, 8, 0.78);
 }
 
+.hud-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.stat-pill {
+  font-size: 10px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: rgba(6, 20, 34, 0.74);
+  border: 1px solid rgba(130, 232, 255, 0.24);
+  color: #e0f8ff;
+  transition: transform 0.18s ease, border-color 0.18s ease;
+}
+
+.stat-pill.up {
+  transform: scale(1.1);
+  border-color: #4df7d8;
+  color: #8fffec;
+}
+
+.boss-timer-wrap {
+  margin-top: 5px;
+}
+
+.boss-timer-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  font-weight: 800;
+  color: #ffd5a8;
+  margin-bottom: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.boss-timer-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.boss-timer-fill {
+  height: 100%;
+  width: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #a855f7, #ff8f5c, #ffd166);
+  transition: width 0.08s linear;
+}
+
+.m-tag.delta {
+  background: rgba(77, 247, 216, 0.2);
+  color: #9effec;
+  border: 1px solid rgba(77, 247, 216, 0.35);
+}
+
 .env-warning {
   margin: 8px auto 0;
   width: fit-content;
@@ -1056,6 +1117,12 @@ body {
           </div>
         </div>
         <div id="hud-traits" class="hud-traits"></div>
+        <div id="hud-stats" class="hud-stats">
+          <span class="stat-pill" id="stat-dps">⚔️ DPS 6</span>
+          <span class="stat-pill" id="stat-dr">🛡️ 减伤 0%</span>
+          <span class="stat-pill" id="stat-rate">⚡ 2.5/s</span>
+          <span class="stat-pill" id="stat-regen">🌱 +0/s</span>
+        </div>
         <div id="boss-hud" class="boss-hud hidden">
           <div class="boss-hud-top">
             <span class="boss-name" id="boss-name">远古铠甲巨虾</span>
@@ -1063,6 +1130,15 @@ body {
           </div>
           <div class="boss-bar-track">
             <div class="boss-bar-fill" id="boss-bar-fill"></div>
+          </div>
+          <div id="boss-timer-wrap" class="boss-timer-wrap hidden">
+            <div class="boss-timer-row">
+              <span id="boss-timer-label">☄ 自爆倒计时 25.0s</span>
+              <span id="boss-blast-est">预计冲击 -82%</span>
+            </div>
+            <div class="boss-timer-track">
+              <div class="boss-timer-fill" id="boss-timer-fill"></div>
+            </div>
           </div>
         </div>
         <div id="env-warning" class="env-warning hidden"></div>
@@ -2037,7 +2113,11 @@ window.EVO = window.EVO || {};
       }
     } else {
       endingId = "ironic_fossil";
-      if (cause === "boss" && bossRemainPct !== null) {
+      if (cause === "self_destruct") {
+        quip = "克苏鲁临死前引爆了自己毁掉了海洋——而你的抗性或数量差一点就能熬成废土幸存者！";
+        latin = "Cineris relicta";
+        cnName = "末日余烬";
+      } else if (cause === "boss" && bossRemainPct !== null) {
         const pct = Math.max(1, Math.round(bossRemainPct));
         quip = "就差 " + pct + "% 血量就能击退【" + bossName + "】！你的基因差点改写了地球命运。";
         latin = "Servus cthulhui";
@@ -3258,7 +3338,16 @@ window.EVO = window.EVO || {};
     ctx.fillText(report.awakeningArtKey ? "《给你十亿年》· SSR 觉醒档案" : "《给你十亿年》· 物种演化档案", 56, 86);
 
     // 状态徽章
-    const badgeText = report.survived ? "守护地球" : report.cause === "boss" ? "异星降临" : "物种灭绝";
+    const badgeText =
+      report.victoryMode === "outlast"
+        ? "废土幸存"
+        : report.survived
+        ? "正面斩杀"
+        : report.cause === "self_destruct"
+        ? "末日自爆"
+        : report.cause === "boss"
+        ? "异星降临"
+        : "物种灭绝";
     roundRect(ctx, W - 210, 56, 152, 46, 23);
     ctx.fillStyle = report.survived ? "rgba(77, 247, 216, 0.2)" : "rgba(255, 93, 115, 0.24)";
     ctx.fill();
@@ -3366,7 +3455,9 @@ window.EVO = window.EVO || {};
 
     // 4项硬数据卡片
     const fourthStat =
-      report.bossKillSec !== null && report.bossKillSec !== undefined && report.bossKillSec > 0
+      report.victoryMode === "outlast"
+        ? { label: "结局方式", val: "熬退古神" }
+        : report.bossKillSec !== null && report.bossKillSec !== undefined && report.bossKillSec > 0
         ? { label: "Boss斩杀", val: report.bossKillSec.toFixed(1) + "s" }
         : report.bossRemainPct !== null && report.bossRemainPct !== undefined
         ? { label: "Boss剩血", val: Math.max(1, Math.round(report.bossRemainPct)) + "%" }
@@ -3374,7 +3465,7 @@ window.EVO = window.EVO || {};
     const stats = [
       { label: "存活时间", val: report.years.toFixed(1) + "亿年" },
       { label: "峰值种群", val: formatPop(report.peakPop) },
-      { label: "击杀天敌", val: String(report.kills) },
+      { label: "综合DPS", val: String(Math.round(report.finalDps || report.kills)) },
       fourthStat,
     ];
     const cardW = 142;
@@ -3548,6 +3639,10 @@ window.EVO = window.EVO || {};
     this.awakeningId = null;
     this.awakeningTriggered = false;
     this.isFinalBossFight = false;
+    this.victoryMode = "kill"; // kill | outlast
+    this.wasteland = false;
+    this.selfDestructTimer = 0;
+    this.selfDestructFired = false;
     this.hgtCount = 0;
 
     this.playerX = this.width / 2;
@@ -3697,6 +3792,69 @@ window.EVO = window.EVO || {};
     const fangLv = this.traitLevel("fangs");
     const popBonus = 1 + Math.log10(Math.max(1, this.population)) * 0.55;
     return (1 + fangLv * 0.72) * popBonus;
+  };
+
+  EvoEngine.prototype.computeCombatStats = function (traitsOverride) {
+    const tr = traitsOverride || this.traits;
+    const lv = function (id) { return tr[id] || 0; };
+    const fangLv = lv("fangs");
+    const venomLv = lv("venom");
+    const boltLv = lv("bolt");
+    const tentLv = lv("tentacle");
+    const chloroLv = lv("chloro");
+    const shellLv = lv("shell");
+    const fatLv = lv("fat");
+    const giantLv = lv("giant");
+    const dormLv = lv("dormancy");
+
+    const isCobra = this.speciesId === "king_cobra";
+    const isDandelion = this.speciesId === "dandelion_storm";
+    const isAwEel = this.awakeningId === "t4_eel";
+    const isAwFly = this.awakeningId === "t4_flytrap";
+    const isAwPhage = this.awakeningId === "t4_phage";
+
+    const fangCd = Math.max(0.1, (fangLv > 0 ? 0.35 - fangLv * 0.06 : 0.4) * (isCobra ? 0.78 : 1) * (isAwEel ? 0.72 : 1));
+    const fireRate = 1 / fangCd;
+    const shots = Math.min((fangLv > 0 ? 1 + fangLv : 1) + (isDandelion || isAwFly ? 2 : 0), 6);
+    const baseDmg =
+      (fangLv > 0 ? 4.8 + fangLv * 3.1 : 2.6) *
+      (1 + Math.log10(Math.max(1, this.population)) * 0.42) *
+      (isCobra ? 1.25 : 1) *
+      (isAwEel || isAwFly || isAwPhage ? 1.35 : 1);
+
+    let dps = shots * baseDmg * fireRate;
+    if (venomLv > 0) dps += ((3.2 + venomLv * 2.2) / 0.24) * 0.6;
+    if (boltLv > 0) dps += (6 + boltLv * 4) * 1.4 / Math.max(0.55, 1.7 - boltLv * 0.2);
+    if (tentLv > 0) dps += (3.8 + tentLv * 2.5) / 0.26;
+
+    // 减伤率 & 克苏鲁自爆冲击波估算
+    let rawMult = Math.max(0.32, 1 - shellLv * 0.2 - fatLv * 0.11 - giantLv * 0.1 - dormLv * 0.09);
+    if (this.speciesId === "elephant") rawMult *= 0.62;
+    if (this.speciesId === "superbug") rawMult *= 0.58;
+    if (isAwPhage) rawMult *= 0.62;
+    if (this.hasSynergy("tardigrade")) rawMult *= 0.75;
+    if (this.hasSynergy("polar_fort")) rawMult *= 0.85;
+    const drPct = Math.round(clamp((1 - rawMult) * 100, 0, 78));
+
+    // 自爆冲击波：低抗性 ~86%，高抗性最低 ~28%
+    const blastImpactPct = Math.round(clamp(86 - drPct * 0.75 - (this.population >= 180 ? 8 : 0), 28, 86));
+
+    // 续航估测（每秒回种群）
+    const ep = this.getCurrentEpoch();
+    let regen = 0;
+    if (chloroLv > 0 && (ep.hasLight || this.speciesId === "glow_kelp")) {
+      regen += (chloroLv * 2.6 + this.population * 0.036 * chloroLv) / 1.35;
+    }
+    if (this.speciesId === "cyanobacteria") regen += 6 + this.population * 0.04;
+    if (this.speciesId === "venus_flytrap") regen += 4;
+
+    return {
+      dps: Math.round(dps),
+      drPct: drPct,
+      fireRate: fireRate,
+      regen: Math.round(regen),
+      blastImpactPct: blastImpactPct,
+    };
   };
 
   EvoEngine.prototype.computeFitness = function (envKey) {
@@ -4033,11 +4191,32 @@ window.EVO = window.EVO || {};
             }
           }.bind(this)
         );
+        const before = this.computeCombatStats(this.traits);
+        const nextTr = Object.assign({}, this.traits);
+        nextTr[m.id] = (nextTr[m.id] || 0) + 1;
+        const after = this.computeCombatStats(nextTr);
+        let deltaTip = null;
+        if (after.dps > before.dps) {
+          deltaTip = "⚔️ DPS " + before.dps + "→" + after.dps;
+        } else if (after.drPct > before.drPct) {
+          deltaTip = "🛡️ 减伤 " + before.drPct + "%→" + after.drPct + "%";
+        } else if (after.regen > before.regen) {
+          deltaTip = "🌱 续航 +" + (after.regen - before.regen) + "/s";
+        } else if (m.id === "split") {
+          deltaTip = "🫧 种群 +40%";
+        } else if (m.id === "flagella") {
+          deltaTip = "🌀 移速 +20%";
+        } else if (m.id === "dormancy") {
+          deltaTip = "🥚 +1 濒死复苏";
+        } else if (m.id === "bioLight") {
+          deltaTip = "💡 暗海增伤↑";
+        }
         const envFit = nextEpoch && nextEpoch.envKey ? m.fit[nextEpoch.envKey] || 0 : 0;
         return {
           def: m,
           currentLv: this.traitLevel(m.id),
           synergyTip: synergyTip,
+          deltaTip: deltaTip,
           envFit: envFit,
           envLabel: nextEpoch && nextEpoch.envKey ? window.EVO.Data.ENV_LABELS[nextEpoch.envKey] : null,
         };
@@ -4420,6 +4599,10 @@ window.EVO = window.EVO || {};
       hitFlash: 0,
       enraged: false,
       elapsed: 0,
+      surviveTimer: 25.0,
+      surviveMax: 25.0,
+      selfDestructing: false,
+      sdCharge: 0,
       attackTimer: 1.9,
       wallTimer: 5.5,
       lungeState: "idle", // idle | warn | lunge | return
@@ -4449,10 +4632,16 @@ window.EVO = window.EVO || {};
       this.cb.onBoss(null);
       return;
     }
+    const stats = this.computeCombatStats();
     this.cb.onBoss({
       name: this.boss.name,
       pct: clamp((this.boss.hp / this.boss.maxHp) * 100, 0, 100),
-      enraged: this.boss.enraged,
+      enraged: this.boss.enraged || this.boss.selfDestructing,
+      isFinal: this.boss.final,
+      surviveTimer: this.boss.surviveTimer,
+      surviveMax: this.boss.surviveMax,
+      selfDestructing: this.boss.selfDestructing,
+      blastImpactPct: stats.blastImpactPct,
     });
   };
 
@@ -4472,6 +4661,7 @@ window.EVO = window.EVO || {};
       this.spawnBurst(this.boss.x + this.rng.range(-24, 24), this.boss.y + this.rng.range(-12, 22), color || "#ffd166", 4);
     }
     if (this.boss.hp <= 0) {
+      if (this.boss.selfDestructing) return;
       const deadBoss = this.boss;
       this.boss = null;
       this.emitBossHud();
@@ -4483,6 +4673,7 @@ window.EVO = window.EVO || {};
       window.EVO.Audio.bossKill();
 
       if (deadBoss.final) {
+        this.victoryMode = "kill";
         this.lastBossName = deadBoss.name;
         this.lastBossRemainPct = 0;
         this.lastBossKillSec = deadBoss.elapsed;
@@ -4492,7 +4683,7 @@ window.EVO = window.EVO || {};
         this.victoryTimer = 0.85;
         this.slowMoTimer = 0.85;
         if (this.cb.onBanner) {
-          this.cb.onBanner("大灭绝已击破！", "斩杀【" + deadBoss.name + "】", "用时 " + deadBoss.elapsed.toFixed(1) + " 秒 · 演化通关！", "synergy");
+          this.cb.onBanner("正面斩杀 · 完美守卫地球！", "击破【" + deadBoss.name + "】", "用时 " + deadBoss.elapsed.toFixed(1) + " 秒 · 地球生态完好", "synergy");
         }
       } else {
         this.midBossDefeated = true;
@@ -4528,24 +4719,83 @@ window.EVO = window.EVO || {};
     b.elapsed += dt;
     b.hitFlash = Math.max(0, b.hitFlash - dt);
 
-    // 进场下压
+    // 进场下压（终局 Boss 停在中场高空持续轰炸 25s，不再强制下压秒杀纯繁殖/肉盾流！）
     if (b.lungeState === "idle") {
-      const creep = b.final ? (b.enraged ? 15 : 8.5) : 0;
-      b.targetY += creep * dt;
+      if (b.final) {
+        b.targetY = Math.min(this.height * 0.34, b.targetY + (b.enraged ? 4.5 : 2.5) * dt);
+      }
       b.y = lerp(b.y, b.targetY, clamp(dt * 4, 0, 1));
-      const speedMult = b.enraged ? 1.45 : 1;
+      const speedMult = b.selfDestructing ? 0.35 : b.enraged ? 1.4 : 1;
       b.x += b.vx * speedMult * dt;
       if (b.x < b.r + 18 || b.x > this.width - b.r - 18) b.vx *= -1;
     }
 
-    // 如果终局 Boss 压到玩家底线，直接灭绝！
-    if (b.final && b.y + b.r * 0.8 >= this.playerY - 12) {
-      this.lastCause = "boss";
-      this.lastBossName = b.name;
-      this.lastBossRemainPct = (b.hp / b.maxHp) * 100;
-      this.population = 0;
-      this.finishRun(false);
-      return;
+    // 终局 25s 倒计时 -> 触发古神自爆 & 末日环境冲击波！
+    if (b.final) {
+      if (!b.selfDestructing) {
+        b.surviveTimer = Math.max(0, b.surviveTimer - dt);
+        this.emitBossHud();
+        if (b.surviveTimer <= 0) {
+          b.selfDestructing = true;
+          b.sdCharge = 2.2;
+          this.beams = [];
+          this.walls = [];
+          window.EVO.Audio.bottleneck();
+          this.shake(0.5, 7);
+          if (this.cb.onBanner) {
+            this.cb.onBanner("⚠ 末日警告", b.name + " 正在自爆！", "扛过生态冲击波即可达成【废土幸存】结局！", "bottleneck");
+          }
+          return;
+        }
+      } else {
+        b.sdCharge -= dt;
+        this.shake(0.15, 5 + (2.2 - b.sdCharge) * 3);
+        if (b.sdCharge <= 0) {
+          // 核冬自爆结算！
+          const stats = this.computeCombatStats();
+          const impactLoss = Math.max(1, Math.round(this.population * (stats.blastImpactPct / 100)));
+          const bossName = b.name;
+          const remPct = (b.hp / b.maxHp) * 100;
+          this.boss = null;
+          this.emitBossHud();
+          this.wasteland = true;
+          this.whiteFlash = 1.0;
+          this.shake(0.85, 16);
+          this.spawnBurst(this.width / 2, this.height * 0.28, "#d8b4fe", 64);
+          this.spawnBurst(this.width / 2, this.height * 0.28, "#ffd166", 44);
+          window.EVO.Audio.bossKill();
+
+          this.lastBossName = bossName;
+          this.lastBossRemainPct = remPct;
+          this.lastCause = "self_destruct";
+          this.population = Math.max(0, this.population - impactLoss);
+
+          // 孢子/休眠囊可以在自爆末日里保命一次！
+          if (this.population <= 0 && this.bottleneckCharges > 0) {
+            this.bottleneckCharges -= 1;
+            this.population = Math.max(4, Math.round(this.peakPop * 0.08));
+          }
+
+          if (this.population > 0) {
+            this.victoryMode = "outlast";
+            this.mode = "victory_wait";
+            this.victoryTimer = 1.15;
+            this.slowMoTimer = 1.0;
+            if (this.cb.onBanner) {
+              this.cb.onBanner(
+                "废土幸存 · 熬死外星古神！",
+                "仅剩 " + formatPop(this.population) + " 只扛过末日自爆",
+                "旧海洋被毁，但你的基因在废土里活了下来！",
+                "synergy"
+              );
+            }
+          } else {
+            this.finishRun(false);
+          }
+          return;
+        }
+        return;
+      }
     }
 
     // Boss 招式
@@ -5116,7 +5366,12 @@ window.EVO = window.EVO || {};
 
       // 命中 Boss
       if (this.boss && Math.hypot(p.x - this.boss.x, p.y - this.boss.y) < p.r + this.boss.r) {
-        this.damageBoss(p.dmg, p.color);
+        const isCrit = Math.random() < 0.2;
+        const hitDmg = isCrit ? p.dmg * 1.6 : p.dmg;
+        this.damageBoss(hitDmg, isCrit ? "#ffd166" : p.color);
+        if (isCrit) {
+          this.addFloat(this.boss.x + this.rng.range(-26, 26), this.boss.y - 18, "暴击 " + Math.round(hitDmg), "#ffd166", 14);
+        }
         this.projectiles.splice(i, 1);
         if (this.mode !== "playing") return;
         continue;
@@ -5237,7 +5492,14 @@ window.EVO = window.EVO || {};
           this.damageEnemy(e, e.hp + 10, "#ffd166", true); // skipReward = true，不白赚！
         }
         this.losePopulation(loss, "predation");
-        this.addFloat(this.playerX, this.playerY - 34, "-" + loss, "#ff5d73", 17);
+        const blockPct = Math.round((1 - armorMult) * 100);
+        this.addFloat(
+          this.playerX,
+          this.playerY - 34,
+          blockPct >= 25 ? "格挡-" + blockPct + "% (-" + loss + ")" : "-" + loss,
+          blockPct >= 25 ? "#8be6ff" : "#ff5d73",
+          blockPct >= 25 ? 15 : 17
+        );
         this.spawnBurst(e.x, e.y, "#ff5d73", 14);
         this.shake(0.24, 6);
         window.EVO.Audio.hurt();
@@ -5305,9 +5567,31 @@ window.EVO = window.EVO || {};
       bossRemainPct: this.lastBossRemainPct,
       bossKillSec: this.lastBossKillSec,
     });
-    const finalName = awObj ? awObj.name : spObj && (survived || cause === "predation") ? spObj.name : copy.cnName;
-    const finalLatin = awObj ? awObj.latin : spObj && (survived || cause === "predation") ? spObj.latin : copy.latin;
-    const finalQuip = awObj && survived ? awObj.winQuip : spObj && survived ? spObj.quip : copy.quip;
+    const finalName =
+      this.victoryMode === "outlast" && survived
+        ? (spObj ? spObj.name : awObj ? awObj.name : copy.cnName)
+        : awObj
+        ? awObj.name
+        : spObj && (survived || cause === "predation")
+        ? spObj.name
+        : copy.cnName;
+    const finalLatin =
+      this.victoryMode === "outlast" && survived
+        ? "Immortalis wastelandus"
+        : awObj
+        ? awObj.latin
+        : spObj && (survived || cause === "predation")
+        ? spObj.latin
+        : copy.latin;
+    const finalQuip =
+      this.victoryMode === "outlast" && survived
+        ? "你没能打死外星古神——它自爆毁掉了旧海洋，可你居然在废土里活了下来！"
+        : awObj && survived
+        ? awObj.winQuip
+        : spObj && survived
+        ? spObj.quip
+        : copy.quip;
+    const statsSnap = this.computeCombatStats();
 
     const rec = window.EVO.Storage.recordRun(copy.endingId, years, this.peakPop, this.speciesId, this.awakeningId);
     if (survived) window.EVO.Audio.win();
@@ -5345,6 +5629,8 @@ window.EVO = window.EVO || {};
         bossName: this.lastBossName,
         bossRemainPct: this.lastBossRemainPct,
         bossKillSec: this.lastBossKillSec,
+        victoryMode: survived ? this.victoryMode : null,
+        finalDps: statsSnap.dps,
         isNewEnding: rec.isNewAwakening || rec.isNewSpecies || rec.isNewEnding,
         unlockedCount: rec.state.unlockedEndings.length,
         unlockedSpeciesCount: rec.state.unlockedSpecies.length,
@@ -5358,11 +5644,14 @@ window.EVO = window.EVO || {};
     this._lastHudAt = this.globalTime;
     const ep = this.getCurrentEpoch();
     const yearsLeft = Math.max(0, 10 - (this.elapsed / TOTAL_DURATION) * 10);
+    const stats = this.computeCombatStats();
     this.cb.onHud({
       population: this.population,
       eraText: this.boss && this.boss.final ? "异星降临 · 终局决战" : yearsLeft <= 0.05 ? "异星即将降临!" : "距降临 " + yearsLeft.toFixed(1) + " 亿年",
       progress: clamp((this.elapsed / TOTAL_DURATION) * 100, 0, 100),
-      epochName: this.awakeningId
+      epochName: this.wasteland
+        ? "末日废土 · 幸存!"
+        : this.awakeningId
         ? window.EVO.Tree.AWAKENING_MAP[this.awakeningId].name + " · 守卫战"
         : this.canyonTimer > 0
         ? ep.name + " · 冰川裂缝"
@@ -5371,6 +5660,7 @@ window.EVO = window.EVO || {};
         : ep.name,
       traits: this.traits,
       synergies: this.synergies,
+      stats: stats,
       lineage: this.speciesId ? window.EVO.Tree.SPECIES_MAP[this.speciesId].icon : this.domainId ? window.EVO.Tree.DOMAIN_MAP[this.domainId].icon : "",
     });
   };
@@ -5387,10 +5677,16 @@ window.EVO = window.EVO || {};
       ctx.translate((Math.random() - 0.5) * s * 2, (Math.random() - 0.5) * s * 2);
     }
 
-    // 1. 深海渐变背景
+    // 1. 深海渐变背景（古神自爆后切为末日灰紫废土！）
     const bg = ctx.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, ep.bgTop);
-    bg.addColorStop(1, ep.bgBottom);
+    if (this.wasteland) {
+      bg.addColorStop(0, "#2d172e");
+      bg.addColorStop(0.55, "#19121f");
+      bg.addColorStop(1, "#09070d");
+    } else {
+      bg.addColorStop(0, ep.bgTop);
+      bg.addColorStop(1, ep.bgBottom);
+    }
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
@@ -5963,11 +6259,20 @@ window.EVO = window.EVO || {};
   const hudProgress = qs("hud-progress");
   const hudEpochName = qs("hud-epoch-name");
   const hudTraits = qs("hud-traits");
+  const statDps = qs("stat-dps");
+  const statDr = qs("stat-dr");
+  const statRate = qs("stat-rate");
+  const statRegen = qs("stat-regen");
   const bossHud = qs("boss-hud");
   const bossNameEl = qs("boss-name");
   const bossHpText = qs("boss-hp-text");
   const bossBarFill = qs("boss-bar-fill");
+  const bossTimerWrap = qs("boss-timer-wrap");
+  const bossTimerLabel = qs("boss-timer-label");
+  const bossBlastEst = qs("boss-blast-est");
+  const bossTimerFill = qs("boss-timer-fill");
   const envWarning = qs("env-warning");
+  let lastStatsSnap = { dps: 0, drPct: 0, regen: 0 };
   const banner = qs("banner");
   const bannerTag = qs("banner-tag");
   const bannerTitle = qs("banner-title");
@@ -6018,6 +6323,13 @@ window.EVO = window.EVO || {};
     codexCountStart.textContent = s.unlockedSpecies.length + "/" + window.EVO.Tree.SPECIES.length;
   }
 
+  function flashPill(el) {
+    el.classList.remove("up");
+    void el.offsetWidth;
+    el.classList.add("up");
+    setTimeout(function () { el.classList.remove("up"); }, 260);
+  }
+
   function showBanner(tag, title, sub, kind) {
     bannerTag.textContent = tag;
     bannerTitle.textContent = title;
@@ -6043,6 +6355,9 @@ window.EVO = window.EVO || {};
       btn.className = "mutation-card" + (item.synergyTip ? " has-synergy" : "");
 
       const tagsHtml = [];
+      if (item.deltaTip) {
+        tagsHtml.push('<span class="m-tag delta">' + item.deltaTip + "</span>");
+      }
       if (item.synergyTip) {
         tagsHtml.push('<span class="m-tag syn">' + item.synergyTip + "</span>");
       }
@@ -6246,6 +6561,17 @@ window.EVO = window.EVO || {};
         }
       });
       hudTraits.innerHTML = chips.join("");
+      if (info.stats) {
+        const st = info.stats;
+        statDps.textContent = "⚔️ DPS " + st.dps;
+        statDr.textContent = "🛡️ 减伤 " + st.drPct + "%";
+        statRate.textContent = "⚡ " + st.fireRate.toFixed(1) + "/s";
+        statRegen.textContent = "🌱 +" + st.regen + "/s";
+        if (st.dps > lastStatsSnap.dps) flashPill(statDps);
+        if (st.drPct > lastStatsSnap.drPct) flashPill(statDr);
+        if (st.regen > lastStatsSnap.regen) flashPill(statRegen);
+        lastStatsSnap = { dps: st.dps, drPct: st.drPct, regen: st.regen };
+      }
     },
     onPopBump: function () {
       hudPopWrap.classList.remove("bump");
@@ -6264,12 +6590,25 @@ window.EVO = window.EVO || {};
       if (!info) {
         bossHud.classList.add("hidden");
         bossHud.classList.remove("enraged");
+        bossTimerWrap.classList.add("hidden");
         return;
       }
-      bossNameEl.textContent = info.name + (info.enraged ? " · 狂暴" : "");
+      bossNameEl.textContent = info.selfDestructing
+        ? info.name + " · 正在自爆!"
+        : info.name + (info.enraged ? " · 狂暴" : "");
       const pct = Math.max(0, Math.min(100, info.pct));
       bossHpText.textContent = Math.ceil(pct) + "%";
       bossBarFill.style.width = pct.toFixed(1) + "%";
+      if (info.isFinal && typeof info.surviveTimer === "number") {
+        bossTimerWrap.classList.remove("hidden");
+        bossTimerLabel.textContent = info.selfDestructing
+          ? "☄ 冲击波即将引爆!"
+          : "☄ 自爆倒计时 " + info.surviveTimer.toFixed(1) + "s";
+        bossBlastEst.textContent = "预计冲击 -" + info.blastImpactPct + "%";
+        bossTimerFill.style.width = Math.max(0, Math.min(100, (info.surviveTimer / info.surviveMax) * 100)).toFixed(1) + "%";
+      } else {
+        bossTimerWrap.classList.add("hidden");
+      }
       bossHud.classList.remove("hidden");
       if (info.enraged) bossHud.classList.add("enraged");
       else bossHud.classList.remove("enraged");
