@@ -755,6 +755,65 @@ body {
   margin-top: 2px;
 }
 
+.tree-mini-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.tree-node-pill {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--muted);
+}
+
+.tree-node-pill.active {
+  background: rgba(77, 247, 216, 0.16);
+  border-color: rgba(77, 247, 216, 0.55);
+  color: var(--accent);
+}
+
+.tree-arrow {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.35);
+}
+
+.codex-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.cx-tab {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px 4px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.cx-tab.active {
+  background: rgba(77, 247, 216, 0.18);
+  border-color: rgba(77, 247, 216, 0.65);
+  color: var(--text);
+}
+
+.m-tag.tier {
+  background: rgba(145, 118, 255, 0.25);
+  color: #dfd4ff;
+}
+
 .codex-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -866,8 +925,8 @@ body {
       <!-- 首帧覆盖层：无遮挡直接看到活细胞与迎面而来的双门，点击/滑动即开 -->
       <div id="start-overlay" class="start-overlay">
         <div class="start-top-bar">
-          <span class="start-badge">进化肉鸽 · 60秒一局</span>
-          <button id="btn-codex-start" class="pill-btn" type="button">图鉴 <span id="codex-count-start">0/10</span></button>
+          <span class="start-badge">生命之树 · 18种终极生态位</span>
+          <button id="btn-codex-start" class="pill-btn" type="button">图鉴 <span id="codex-count-start">0/18</span></button>
         </div>
         <div class="start-title-block">
           <h1 class="start-title">给你十亿年</h1>
@@ -915,15 +974,30 @@ body {
         </div>
       </div>
 
-      <!-- 物种图鉴抽屉 -->
+      <!-- 物种图鉴抽屉：倒金字塔生命之树（1 → 3 → 18） -->
       <div id="codex-modal" class="modal hidden" role="dialog" aria-modal="true">
         <div class="codex-sheet">
           <div class="codex-head">
             <div>
-              <h2>演化物种图鉴</h2>
-              <p id="codex-summary">已发现 0 / 10 种演化终局</p>
+              <h2>生命之树图鉴</h2>
+              <p id="codex-summary">已解锁 0 / 18 种终极物种</p>
             </div>
             <button id="btn-codex-close" class="icon-btn" type="button" aria-label="关闭图鉴">✕</button>
+          </div>
+          <div class="tree-mini-header">
+            <span class="tree-node-pill">LUCA</span>
+            <span class="tree-arrow">→</span>
+            <span class="tree-node-pill">3 主干</span>
+            <span class="tree-arrow">→</span>
+            <span class="tree-node-pill">6 策略</span>
+            <span class="tree-arrow">→</span>
+            <span class="tree-node-pill active">18 物种</span>
+          </div>
+          <div class="codex-tabs" id="codex-tabs">
+            <button class="cx-tab active" data-domain="all" type="button">全部</button>
+            <button class="cx-tab" data-domain="animal" type="button">🐾 动物</button>
+            <button class="cx-tab" data-domain="plant" type="button">🌿 植物</button>
+            <button class="cx-tab" data-domain="bacteria" type="button">🦠 细菌</button>
           </div>
           <div class="codex-grid" id="codex-grid"></div>
           <div class="codex-foot">
@@ -990,6 +1064,7 @@ window.EVO = window.EVO || {};
 
   const defaultState = {
     unlockedEndings: [],
+    unlockedSpecies: [],
     bestYears: 0,
     bestPeakPop: 0,
     totalRuns: 0,
@@ -999,17 +1074,18 @@ window.EVO = window.EVO || {};
   function load() {
     try {
       const raw = window.localStorage.getItem(KEY);
-      if (!raw) return Object.assign({}, defaultState, { unlockedEndings: [] });
+      if (!raw) return Object.assign({}, defaultState, { unlockedEndings: [], unlockedSpecies: [] });
       const parsed = JSON.parse(raw);
       return {
         unlockedEndings: Array.isArray(parsed.unlockedEndings) ? parsed.unlockedEndings : [],
+        unlockedSpecies: Array.isArray(parsed.unlockedSpecies) ? parsed.unlockedSpecies : [],
         bestYears: typeof parsed.bestYears === "number" ? parsed.bestYears : 0,
         bestPeakPop: typeof parsed.bestPeakPop === "number" ? parsed.bestPeakPop : 0,
         totalRuns: typeof parsed.totalRuns === "number" ? parsed.totalRuns : 0,
         muted: Boolean(parsed.muted),
       };
     } catch (_err) {
-      return Object.assign({}, defaultState, { unlockedEndings: [] });
+      return Object.assign({}, defaultState, { unlockedEndings: [], unlockedSpecies: [] });
     }
   }
 
@@ -1021,18 +1097,23 @@ window.EVO = window.EVO || {};
     }
   }
 
-  function recordRun(endingId, yearsSurvived, peakPop) {
+  function recordRun(endingId, yearsSurvived, peakPop, speciesId) {
     const s = load();
     s.totalRuns += 1;
     let isNewEnding = false;
+    let isNewSpecies = false;
     if (endingId && s.unlockedEndings.indexOf(endingId) === -1) {
       s.unlockedEndings.push(endingId);
       isNewEnding = true;
     }
+    if (speciesId && s.unlockedSpecies.indexOf(speciesId) === -1) {
+      s.unlockedSpecies.push(speciesId);
+      isNewSpecies = true;
+    }
     if (yearsSurvived > s.bestYears) s.bestYears = Number(yearsSurvived.toFixed(1));
     if (peakPop > s.bestPeakPop) s.bestPeakPop = Math.floor(peakPop);
     save(s);
-    return { state: s, isNewEnding: isNewEnding };
+    return { state: s, isNewEnding: isNewEnding, isNewSpecies: isNewSpecies };
   }
 
   function setMuted(muted) {
@@ -1853,6 +1934,459 @@ window.EVO = window.EVO || {};
 })();
 
 
+// === src/tree.js ===
+window.EVO = window.EVO || {};
+
+(function () {
+  // === 第 1 档：3 大域 / 界（T1 主干） ===
+  const DOMAINS = [
+    {
+      id: "bacteria",
+      name: "原核帝国 · 细菌/古菌",
+      shortName: "原核帝国",
+      icon: "🦠",
+      color: "#b7ff4a",
+      bioEvent: "保持精简原核基因组",
+      desc: "极速二分裂、极端抗逆，可触发水平基因转移（HGT）",
+      goodTag: "繁殖/抗性↑",
+      badTag: "Boss爆发↓",
+      bonusTrait: "split",
+    },
+    {
+      id: "plant",
+      name: "植物界 · 二次内共生",
+      shortName: "植物界",
+      icon: "🌿",
+      color: "#52f28e",
+      bioEvent: "吞噬蓝细菌获得叶绿体",
+      desc: "有光自动产氧发育、广域孢子弹幕轰充能门极快",
+      goodTag: "续航/弹幕↑",
+      badTag: "极怕黑暗↓",
+      bonusTrait: "chloro",
+    },
+    {
+      id: "animal",
+      name: "动物界 · 后鞭毛异养",
+      shortName: "动物界",
+      icon: "🐾",
+      color: "#ff7a96",
+      bioEvent: "内共生线粒体 · 丢弃细胞壁",
+      desc: "高机动、高射速、最强走位与 Boss 处决效率",
+      goodTag: "机动/斩杀↑",
+      badTag: "饥荒耗能↓",
+      bonusTrait: "fangs",
+    },
+  ];
+
+  // === 第 2 档：6 大生存策略纲（T2，每主干 2 支） ===
+  const STRATEGIES = [
+    {
+      id: "b_colony",
+      domain: "bacteria",
+      name: "群落菌毯系",
+      icon: "🧫",
+      color: "#9ef066",
+      desc: "r-策略爆发分裂 + 胞外粘连抗冲刷",
+      recipe: ["split", "fat", "chloro"],
+    },
+    {
+      id: "b_extreme",
+      domain: "bacteria",
+      name: "极端掠食菌系",
+      icon: "☣️",
+      color: "#ffd166",
+      desc: "嗜热耐药与寄生掠食，触发 HGT 偷技能",
+      recipe: ["dormancy", "venom", "bolt"],
+    },
+    {
+      id: "p_canopy",
+      domain: "plant",
+      name: "光能繁盛系",
+      icon: "🌳",
+      color: "#52f28e",
+      desc: "最大化光合红利与孢子广域扩散",
+      recipe: ["chloro", "split", "giant"],
+    },
+    {
+      id: "p_trap",
+      domain: "plant",
+      name: "极端特化植物",
+      icon: "🌵",
+      color: "#ffa94d",
+      desc: "打破自养限制：肉食捕虫、抗旱或深海微光",
+      recipe: ["fangs", "venom", "bioLight"],
+    },
+    {
+      id: "a_hunter",
+      domain: "animal",
+      name: "敏捷猎杀系",
+      icon: "🐍",
+      color: "#ff6b81",
+      desc: "极致速度、神经锁定与剧毒伏击",
+      recipe: ["flagella", "fangs", "venom"],
+    },
+    {
+      id: "a_titan",
+      domain: "animal",
+      name: "重装生存系",
+      icon: "🐘",
+      color: "#69c0ff",
+      desc: "K-策略巨型霸体、高韧性或穴居耐灾",
+      recipe: ["giant", "shell", "fat"],
+    },
+  ];
+
+  // === 第 3 档：18 种真实生存策略终极物种（倒金字塔宽底座） ===
+  const SPECIES = [
+    // --- 动物界（6） ---
+    {
+      id: "king_cobra",
+      domain: "animal",
+      strategy: "a_hunter",
+      name: "眼镜王蛇",
+      latin: "Ophiophagus blitz",
+      icon: "🐍",
+      color: "#a8ff5c",
+      hue: 92,
+      style: "snake",
+      recipe: ["flagella", "venom", "fangs"],
+      strategyTag: "高机动 · 神经毒伏击",
+      perk: "穿透毒牙连斩，蛇形高速闪避",
+      quip: "不要硬刚——先游到侧面，再用一口剧毒让对方安静。",
+    },
+    {
+      id: "elephant",
+      domain: "animal",
+      strategy: "a_titan",
+      name: "草原巨象",
+      latin: "Loxodonta bastion",
+      icon: "🐘",
+      color: "#8dc6ff",
+      hue: 210,
+      style: "elephant",
+      recipe: ["giant", "shell", "fat"],
+      strategyTag: "K-策略 · 重装长寿",
+      perk: "撞墙与红柱伤害减半，超厚霸体",
+      quip: "只要体格够大，普通捕食者连你的皮都没咬破就先放弃了。",
+    },
+    {
+      id: "mouse",
+      domain: "animal",
+      strategy: "a_titan",
+      name: "穴居老鼠",
+      latin: "Mus survivor",
+      icon: "🐭",
+      color: "#ffd6a5",
+      hue: 32,
+      style: "mouse",
+      recipe: ["split", "dormancy", "flagella"],
+      strategyTag: "r-策略 · 钻缝耐灾",
+      perk: "碰撞体缩小35%，轻松滑过冰川窄缝",
+      quip: "霸主在冰期和陨石里轮流灭绝，而你靠小身板和能生笑到了最后。",
+    },
+    {
+      id: "blue_whale",
+      domain: "animal",
+      strategy: "a_titan",
+      name: "深海蓝鲸",
+      latin: "Balaenoptera magnus",
+      icon: "🐋",
+      color: "#57b8ff",
+      hue: 204,
+      style: "whale",
+      recipe: ["giant", "tentacle", "fat"],
+      strategyTag: "滤食巨兽 · 规模红利",
+      perk: "全屏大范围吸附营养粒，血池厚重",
+      quip: "不追逐一条小鱼——直接张嘴把整片浮游生物端走。",
+    },
+    {
+      id: "electro_shark",
+      domain: "animal",
+      strategy: "a_hunter",
+      name: "电光鲨鱼",
+      latin: "Carcharodon voltix",
+      icon: "🦈",
+      color: "#6ce5ff",
+      hue: 192,
+      style: "shark",
+      recipe: ["fangs", "bolt", "flagella"],
+      strategyTag: "顶级追猎 · 电感锁定",
+      perk: "子弹自动微量追踪 Boss 与充能门",
+      quip: "进化出电磁感官之后，躲在黑暗里也没用了。",
+    },
+    {
+      id: "abyss_octopus",
+      domain: "animal",
+      strategy: "a_hunter",
+      name: "幽冥章鱼",
+      latin: "Octopus tenebris",
+      icon: "🐙",
+      color: "#d48cff",
+      hue: 280,
+      style: "octopus",
+      recipe: ["tentacle", "bioLight", "venom"],
+      strategyTag: "深海拟态 · 多臂控场",
+      perk: "无光深渊伤害×2，触手范围暴涨",
+      quip: "三颗心脏加八条胳膊，在暗海里谁碰谁迷糊。",
+    },
+
+    // --- 植物界（6） ---
+    {
+      id: "giant_sequoia",
+      domain: "plant",
+      strategy: "p_canopy",
+      name: "巨杉世界树",
+      latin: "Sequoia aeterna",
+      icon: "🌲",
+      color: "#43e084",
+      hue: 145,
+      style: "tree",
+      recipe: ["chloro", "giant", "shell"],
+      strategyTag: "极致 K-策略 · 长寿堡垒",
+      perk: "有光环境自动高频回种群，护甲强化",
+      quip: "别的物种在忙着打架，你靠慢慢长高把太阳全包圆了。",
+    },
+    {
+      id: "venus_flytrap",
+      domain: "plant",
+      strategy: "p_trap",
+      name: "巨型捕蝇草",
+      latin: "Dionaea ferox",
+      icon: "🪴",
+      color: "#ff9b73",
+      hue: 18,
+      style: "flytrap",
+      recipe: ["chloro", "fangs", "tentacle"],
+      strategyTag: "贫瘠补氮 · 肉食植物",
+      perk: "击杀天敌额外回血，无惧大饥荒",
+      quip: "土壤太贫瘠没氮？没关系，自己动手吃点路过的动物。",
+    },
+    {
+      id: "toxic_shroom",
+      domain: "plant",
+      strategy: "p_trap",
+      name: "剧毒蘑菇王",
+      latin: "Amanita spora",
+      icon: "🍄",
+      color: "#ff70a6",
+      hue: 334,
+      style: "mushroom",
+      recipe: ["venom", "dormancy", "split"],
+      strategyTag: "分解者 · 孢子复生",
+      perk: "全屏扩散酸雾 + 额外1次孢子复活",
+      quip: "顺便致敬真菌分支——鲜艳的伞盖是在认真劝你别咬我。",
+    },
+    {
+      id: "desert_cactus",
+      domain: "plant",
+      strategy: "p_trap",
+      name: "荒漠仙人掌",
+      latin: "Carnegiea thorn",
+      icon: "🌵",
+      color: "#7be088",
+      hue: 128,
+      style: "cactus",
+      recipe: ["fat", "shell", "chloro"],
+      strategyTag: "节水抗旱 · 尖刺反伤",
+      perk: "饥荒与极寒损毁-65%，碰撞强力反伤",
+      quip: "把水藏进肚子里，把刺留给所有想咬你的嘴。",
+    },
+    {
+      id: "dandelion_storm",
+      domain: "plant",
+      strategy: "p_canopy",
+      name: "蒲公英风暴",
+      latin: "Taraxacum ventus",
+      icon: "🌾",
+      color: "#ffe47a",
+      hue: 48,
+      style: "dandelion",
+      recipe: ["split", "flagella", "chloro"],
+      strategyTag: "r-策略 · 风媒广散",
+      perk: "扇形广域孢子弹幕，轰充能门神速",
+      quip: "只要风还在吹，我的种子就能落到每一个空位上。",
+    },
+    {
+      id: "glow_kelp",
+      domain: "plant",
+      strategy: "p_canopy",
+      name: "荧光深海藻",
+      latin: "Alga lumina",
+      icon: "🪷",
+      color: "#73ffe0",
+      hue: 168,
+      style: "algae",
+      recipe: ["bioLight", "chloro", "tentacle"],
+      strategyTag: "弱光适配 · 自发光光合",
+      perk: "无光深渊仍可光合作用并照亮全屏",
+      quip: "谁说植物一定怕黑？我自己发的光，自己拿来晒。",
+    },
+
+    // --- 细菌 / 原核帝国（6） ---
+    {
+      id: "superbug",
+      domain: "bacteria",
+      strategy: "b_extreme",
+      name: "超级耐药菌",
+      latin: "Bacillus invictus",
+      icon: "🦠",
+      color: "#d4ff4d",
+      hue: 74,
+      style: "superbug",
+      recipe: ["dormancy", "shell", "venom"],
+      strategyTag: "高压筛选 · 极致抗性",
+      perk: "所有环境与灾难伤害降低45%",
+      quip: "杀不死我的环境，只会顺手帮我把竞争对手全清场。",
+    },
+    {
+      id: "biofilm",
+      domain: "bacteria",
+      strategy: "b_colony",
+      name: "生物膜帝国",
+      latin: "Matrix communis",
+      icon: "🧫",
+      color: "#6effb8",
+      hue: 152,
+      style: "biofilm",
+      recipe: ["split", "tentacle", "fat"],
+      strategyTag: "群体协作 · 胞外基质",
+      perk: "完全免疫洋流推力，营养收益+35%",
+      quip: "单个细菌弱不禁风，但黏成一张菌毯之后连水流都冲不动。",
+    },
+    {
+      id: "cyanobacteria",
+      domain: "bacteria",
+      strategy: "b_colony",
+      name: "大氧化蓝藻",
+      latin: "Cyano genesis",
+      icon: "☀️",
+      color: "#9ef0ff",
+      hue: 188,
+      style: "cyano",
+      recipe: ["chloro", "split", "bioLight"],
+      strategyTag: "改变大气 · 生态霸主",
+      perk: "持续高速产氧爆发增殖，无惧缺氧",
+      quip: "顺手吐点氧气出来，就把地球上一个时代的老邻居全熏走了。",
+    },
+    {
+      id: "hgt_vibrio",
+      domain: "bacteria",
+      strategy: "b_extreme",
+      name: "嗜肉弧菌",
+      latin: "Vibrio chimaera",
+      icon: "☠️",
+      color: "#ff9248",
+      hue: 24,
+      style: "vibrio",
+      recipe: ["fangs", "venom", "flagella"],
+      strategyTag: "寄生掠食 · 水平基因转移",
+      perk: "击杀强敌概率 HGT 偷取异系突变！",
+      quip: "自己慢慢突变太慢了，直接从旁边尸体里拷一段基因更快。",
+    },
+    {
+      id: "thermophile",
+      domain: "bacteria",
+      strategy: "b_extreme",
+      name: "热泉极端古菌",
+      latin: "Pyrolobus ignis",
+      icon: "🔥",
+      color: "#ff6b4a",
+      hue: 12,
+      style: "thermo",
+      recipe: ["fat", "dormancy", "bolt"],
+      strategyTag: "嗜热耐压 · 喷口土著",
+      perk: "站在红光热液柱里反赚种群不扣血！",
+      quip: "别人逃命的热液喷口，对你来说就是免费自助温泉。",
+    },
+    {
+      id: "lytic_phage",
+      domain: "bacteria",
+      strategy: "b_colony",
+      name: "裂解噬菌体",
+      latin: "Phagus cascade",
+      icon: "🧬",
+      color: "#a29bfe",
+      hue: 246,
+      style: "phage",
+      recipe: ["split", "bolt", "fangs"],
+      strategyTag: "指数裂解 · 链式爆破",
+      perk: "击杀敌人触发链式电爆扩散清场",
+      quip: "严格说不算细胞，但论传播速度，在座各位都要往后稍稍。",
+    },
+  ];
+
+  const DOMAIN_MAP = {};
+  DOMAINS.forEach(function (d) { DOMAIN_MAP[d.id] = d; });
+
+  const STRATEGY_MAP = {};
+  STRATEGIES.forEach(function (s) { STRATEGY_MAP[s.id] = s; });
+
+  const SPECIES_MAP = {};
+  SPECIES.forEach(function (sp) { SPECIES_MAP[sp.id] = sp; });
+
+  function getStrategiesForDomain(domainId) {
+    return STRATEGIES.filter(function (s) { return s.domain === domainId; });
+  }
+
+  function getSpeciesForDomain(domainId) {
+    return SPECIES.filter(function (sp) { return sp.domain === domainId; });
+  }
+
+  /**
+   * 按当前积累的性状配方，评分筛选最匹配的 3 个 T3 终极物种候选，
+   * 并给出“完美契合”或“还差 X 个【性状】”提示。
+   */
+  function rankSpeciesCandidates(domainId, strategyId, traits, rng) {
+    const pool = domainId ? getSpeciesForDomain(domainId) : SPECIES.slice();
+    const mutMap = window.EVO.Data.MUTATION_MAP;
+    const scored = pool.map(function (sp) {
+      let score = 0;
+      const missing = [];
+      sp.recipe.forEach(function (tid) {
+        const lv = traits[tid] || 0;
+        if (lv > 0) score += 2 + Math.min(lv, 2) * 0.6;
+        else missing.push(mutMap[tid] ? mutMap[tid].name : tid);
+      });
+      if (strategyId && sp.strategy === strategyId) score += 1.2;
+      // 轻微随机打破同分，保证多样感
+      score += rng ? rng.next() * 0.25 : 0;
+      return {
+        species: sp,
+        score: score,
+        missing: missing,
+        perfect: missing.length === 0,
+      };
+    });
+    scored.sort(function (a, b) {
+      return b.score - a.score;
+    });
+    return scored.slice(0, 3);
+  }
+
+  function recipeLabel(sp) {
+    const mutMap = window.EVO.Data.MUTATION_MAP;
+    const dom = DOMAIN_MAP[sp.domain];
+    const parts = sp.recipe.map(function (tid) {
+      return mutMap[tid] ? mutMap[tid].name : tid;
+    });
+    return (dom ? dom.shortName : "") + " · " + parts.join(" + ");
+  }
+
+  window.EVO.Tree = {
+    DOMAINS: DOMAINS,
+    STRATEGIES: STRATEGIES,
+    SPECIES: SPECIES,
+    DOMAIN_MAP: DOMAIN_MAP,
+    STRATEGY_MAP: STRATEGY_MAP,
+    SPECIES_MAP: SPECIES_MAP,
+    getStrategiesForDomain: getStrategiesForDomain,
+    getSpeciesForDomain: getSpeciesForDomain,
+    rankSpeciesCandidates: rankSpeciesCandidates,
+    recipeLabel: recipeLabel,
+  };
+})();
+
+
 // === src/creature.js ===
 window.EVO = window.EVO || {};
 
@@ -2154,6 +2688,229 @@ window.EVO = window.EVO || {};
       ctx.setLineDash([]);
     }
 
+    // 14. T3 物种专属轮廓特征（结算卡大图与局内主角都清晰可辨）
+    if (opts.style) {
+      drawSpeciesAccent(ctx, opts.style, rr, t, detail);
+    }
+
+    ctx.restore();
+  }
+
+  function drawSpeciesAccent(ctx, style, rr, t, detail) {
+    ctx.save();
+    const lw = Math.max(1.6, rr * (detail ? 0.065 : 0.09));
+    if (style === "snake") {
+      // 眼镜王蛇：膨胀颈兜 + 分叉红信子
+      ctx.strokeStyle = "#d9ff66";
+      ctx.lineWidth = lw * 1.6;
+      ctx.beginPath();
+      ctx.arc(0, 0, rr * 1.24, Math.PI * 0.72, Math.PI * 1.28);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, rr * 1.24, -Math.PI * 0.28, Math.PI * 0.28);
+      ctx.stroke();
+      ctx.strokeStyle = "#ff4d6d";
+      ctx.lineWidth = Math.max(1.4, lw * 0.7);
+      const flick = Math.sin(t * 14) * rr * 0.08;
+      ctx.beginPath();
+      ctx.moveTo(0, -rr * 0.92);
+      ctx.lineTo(flick, -rr * 1.48);
+      ctx.moveTo(flick, -rr * 1.48);
+      ctx.lineTo(flick - rr * 0.16, -rr * 1.7);
+      ctx.moveTo(flick, -rr * 1.48);
+      ctx.lineTo(flick + rr * 0.16, -rr * 1.7);
+      ctx.stroke();
+    } else if (style === "elephant") {
+      // 草原巨象：大耳扇 + 长鼻
+      ctx.fillStyle = "rgba(130, 182, 232, 0.75)";
+      ctx.strokeStyle = "#d6ebff";
+      ctx.lineWidth = lw * 0.7;
+      [-1, 1].forEach(function (s) {
+        ctx.beginPath();
+        ctx.ellipse(s * rr * 1.16, -rr * 0.05, rr * 0.42, rr * 0.56, s * 0.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      });
+      ctx.strokeStyle = "#a8d4ff";
+      ctx.lineWidth = Math.max(3, rr * 0.26);
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(0, rr * 0.35);
+      ctx.quadraticCurveTo(Math.sin(t * 2.5) * rr * 0.24, rr * 1.15, rr * 0.12, rr * 1.48);
+      ctx.stroke();
+    } else if (style === "mouse") {
+      // 穴居老鼠：大圆耳 + 细尾
+      [-1, 1].forEach(function (s) {
+        ctx.fillStyle = "#e8c4a0";
+        ctx.beginPath();
+        ctx.arc(s * rr * 0.72, -rr * 0.78, rr * 0.38, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ff9bb5";
+        ctx.beginPath();
+        ctx.arc(s * rr * 0.72, -rr * 0.78, rr * 0.22, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.strokeStyle = "#ffbfd0";
+      ctx.lineWidth = Math.max(1.5, rr * 0.08);
+      ctx.beginPath();
+      ctx.moveTo(0, rr * 0.92);
+      ctx.quadraticCurveTo(rr * 0.55, rr * 1.35, -rr * 0.2, rr * 1.62);
+      ctx.stroke();
+    } else if (style === "whale") {
+      // 深海蓝鲸：宽大尾鳍与侧鳍
+      ctx.fillStyle = "rgba(72, 168, 255, 0.85)";
+      [-1, 1].forEach(function (s) {
+        ctx.beginPath();
+        ctx.ellipse(s * rr * 1.18, rr * 0.15, rr * 0.48, rr * 0.2, s * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.beginPath();
+      ctx.moveTo(0, rr * 0.9);
+      ctx.lineTo(-rr * 0.62, rr * 1.42);
+      ctx.quadraticCurveTo(0, rr * 1.24, rr * 0.62, rr * 1.42);
+      ctx.closePath();
+      ctx.fill();
+    } else if (style === "shark") {
+      // 电光鲨鱼：背鳍 + 侧翼电光
+      ctx.fillStyle = "#6ce5ff";
+      ctx.beginPath();
+      ctx.moveTo(0, -rr * 0.75);
+      ctx.lineTo(rr * 0.34, -rr * 1.45);
+      ctx.lineTo(-rr * 0.18, -rr * 0.95);
+      ctx.closePath();
+      ctx.fill();
+      [-1, 1].forEach(function (s) {
+        ctx.beginPath();
+        ctx.moveTo(s * rr * 0.88, -rr * 0.08);
+        ctx.lineTo(s * rr * 1.42, rr * 0.42);
+        ctx.lineTo(s * rr * 0.78, rr * 0.38);
+        ctx.closePath();
+        ctx.fill();
+      });
+    } else if (style === "octopus") {
+      // 幽冥章鱼：紫光圆帽 + 吸盘波浪
+      ctx.fillStyle = "rgba(182, 112, 255, 0.35)";
+      ctx.strokeStyle = "#e0b3ff";
+      ctx.lineWidth = lw;
+      ctx.beginPath();
+      ctx.arc(0, -rr * 0.32, rr * 1.05, Math.PI, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else if (style === "tree") {
+      // 巨杉世界树：三层翠绿树冠
+      ctx.fillStyle = "rgba(54, 214, 122, 0.86)";
+      [0, -0.35, -0.68].forEach(function (off, idx) {
+        ctx.beginPath();
+        ctx.moveTo(0, rr * (off - 0.95));
+        ctx.lineTo(-rr * (0.95 - idx * 0.18), rr * (off - 0.25));
+        ctx.lineTo(rr * (0.95 - idx * 0.18), rr * (off - 0.25));
+        ctx.closePath();
+        ctx.fill();
+      });
+    } else if (style === "flytrap") {
+      // 巨型捕蝇草：左右锯齿夹
+      ctx.fillStyle = "rgba(255, 92, 120, 0.45)";
+      ctx.strokeStyle = "#ff8f73";
+      ctx.lineWidth = lw * 1.1;
+      [-1, 1].forEach(function (s) {
+        ctx.beginPath();
+        ctx.arc(s * rr * 0.88, -rr * 0.25, rr * 0.52, s < 0 ? 0.5 : Math.PI - 0.5, s < 0 ? Math.PI * 1.6 : -0.5, s < 0);
+        ctx.stroke();
+      });
+    } else if (style === "mushroom") {
+      // 剧毒蘑菇王：波点红粉伞盖
+      ctx.fillStyle = "#ff5c93";
+      ctx.beginPath();
+      ctx.arc(0, -rr * 0.35, rr * 1.25, Math.PI, Math.PI * 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#fff5f8";
+      [[-0.55, -0.82, 0.16], [0.1, -1.08, 0.19], [0.62, -0.78, 0.14]].forEach(function (d) {
+        ctx.beginPath();
+        ctx.arc(d[0] * rr, d[1] * rr, d[2] * rr, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    } else if (style === "cactus") {
+      // 荒漠仙人掌：一圈刚刺 + 顶部小花
+      ctx.strokeStyle = "#eaffc2";
+      ctx.lineWidth = Math.max(1.2, lw * 0.65);
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * rr * 0.92, Math.sin(a) * rr * 0.92);
+        ctx.lineTo(Math.cos(a) * rr * 1.38, Math.sin(a) * rr * 1.38);
+        ctx.stroke();
+      }
+      ctx.fillStyle = "#ff7fb3";
+      ctx.beginPath();
+      ctx.arc(0, -rr * 1.08, rr * 0.24, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (style === "dandelion") {
+      // 蒲公英风暴：一圈蒲公英绒伞
+      ctx.strokeStyle = "rgba(255, 240, 168, 0.85)";
+      ctx.fillStyle = "#fff8d6";
+      ctx.lineWidth = Math.max(1, lw * 0.5);
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2 + t * 0.7;
+        const ex = Math.cos(a) * rr * 1.44;
+        const ey = Math.sin(a) * rr * 1.44;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * rr * 0.92, Math.sin(a) * rr * 0.92);
+        ctx.lineTo(ex, ey);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(ex, ey, Math.max(1.8, rr * 0.1), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (style === "algae") {
+      // 荧光深海藻：绽放花瓣光环
+      ctx.fillStyle = "rgba(115, 255, 224, 0.35)";
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + t * 0.5;
+        ctx.beginPath();
+        ctx.ellipse(Math.cos(a) * rr * 1.02, Math.sin(a) * rr * 1.02, rr * 0.32, rr * 0.16, a, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (style === "phage") {
+      // 裂解噬菌体：六边形头壳 + 蜘蛛尾足
+      ctx.strokeStyle = "#b8b0ff";
+      ctx.lineWidth = lw;
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 - Math.PI / 2;
+        const px = Math.cos(a) * rr * 1.18;
+        const py = Math.sin(a) * rr * 1.18;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.stroke();
+      [-1, 1].forEach(function (s) {
+        ctx.beginPath();
+        ctx.moveTo(s * rr * 0.32, rr * 0.98);
+        ctx.lineTo(s * rr * 0.95, rr * 1.15);
+        ctx.lineTo(s * rr * 1.15, rr * 1.6);
+        ctx.stroke();
+      });
+    } else if (style === "biofilm" || style === "superbug" || style === "cyano" || style === "vibrio" || style === "thermo") {
+      // 原核系外膜 / 热焰光环 / 菌毯网
+      ctx.strokeStyle =
+        style === "thermo"
+          ? "#ff7a45"
+          : style === "superbug"
+          ? "#d4ff4d"
+          : style === "cyano"
+          ? "#9ef0ff"
+          : style === "vibrio"
+          ? "#ff9248"
+          : "#6effb8";
+      ctx.lineWidth = lw * 1.15;
+      ctx.setLineDash(style === "biofilm" ? [rr * 0.18, rr * 0.14] : []);
+      ctx.beginPath();
+      ctx.arc(0, 0, rr * 1.24, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
     ctx.restore();
   }
 
@@ -2284,7 +3041,7 @@ window.EVO = window.EVO || {};
       ctx.stroke();
     });
 
-    // 物种本体立绘（与实时渲染 100% 同源！）
+    // 物种本体立绘（与实时渲染 100% 同源，含 T3 物种专属轮廓！）
     window.EVO.Creature.draw(ctx, {
       x: W / 2,
       y: 340,
@@ -2292,6 +3049,7 @@ window.EVO = window.EVO || {};
       time: 1.4,
       traits: report.traits,
       hue: report.hue,
+      style: report.speciesStyle || null,
       detail: true,
     });
 
@@ -2371,15 +3129,15 @@ window.EVO = window.EVO || {};
       ctx.fillText(line, W / 2, baseY + i * lineH);
     });
 
-    // 演化路径时间轴（自动换行，防溢出卡片右边界）
-    const history = report.epochHistory || [];
+    // 演化谱系条（LUCA → 主干 → 策略 → 终极物种）
+    const lineage = report.lineageText || (report.epochHistory || []).join(" → ");
     ctx.textAlign = "center";
     ctx.fillStyle = "rgba(200, 232, 245, 0.72)";
     ctx.font = "600 18px -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif";
-    ctx.fillText("经历纪元", W / 2, 1012);
+    ctx.fillText(report.hgtCount > 0 ? "生命之树谱系 · 含 " + report.hgtCount + " 次 HGT 水平转移" : "生命之树谱系", W / 2, 1012);
     ctx.fillStyle = "#eefaff";
     ctx.font = "700 20px -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif";
-    const histLines = wrapText(ctx, history.join(" → "), W - 120);
+    const histLines = wrapText(ctx, lineage, W - 120);
     histLines.slice(0, 2).forEach(function (line, i) {
       ctx.fillText(line, W / 2, 1040 + i * 26);
     });
@@ -2390,7 +3148,9 @@ window.EVO = window.EVO || {};
     ctx.textAlign = "left";
     ctx.fillText("WORLD #" + String(report.seed).slice(0, 8), 64, 1092);
     ctx.textAlign = "right";
-    ctx.fillText("图鉴 " + report.unlockedCount + "/" + window.EVO.Data.ENDINGS.length, W - 64, 1092);
+    const spTotal = window.EVO.Tree ? window.EVO.Tree.SPECIES.length : window.EVO.Data.ENDINGS.length;
+    const spUnlocked = typeof report.unlockedSpeciesCount === "number" ? report.unlockedSpeciesCount : report.unlockedCount;
+    ctx.fillText("物种图鉴 " + spUnlocked + "/" + spTotal, W - 64, 1092);
   }
 
   function downloadCard(canvas, filename) {
@@ -2495,6 +3255,11 @@ window.EVO = window.EVO || {};
     this.traits = {};
     this.synergies = [];
     this.synergyIds = {};
+    this.domainId = null;
+    this.strategyId = null;
+    this.speciesId = null;
+    this.speciesStyle = null;
+    this.hgtCount = 0;
 
     this.playerX = this.width / 2;
     this.targetX = this.width / 2;
@@ -2635,7 +3400,7 @@ window.EVO = window.EVO || {};
       visualCount: visualCount,
       cellRadius: cellRadius,
       spread: spread,
-      hitRadius: Math.max(cellRadius * 1.1, spread * 0.68),
+      hitRadius: Math.max(cellRadius * 1.1, spread * 0.68) * (this.speciesId === "mouse" ? 0.65 : 1),
     };
   };
 
@@ -2781,6 +3546,81 @@ window.EVO = window.EVO || {};
     window.EVO.Audio.mutate();
     if (this.population < 8) this.addPopulation(4);
     this.emitHud(true);
+  };
+
+  EvoEngine.prototype.applyDomainChoice = function (domainId) {
+    const dom = window.EVO.Tree.DOMAIN_MAP[domainId];
+    if (dom) {
+      this.domainId = domainId;
+      this.addTrait(dom.bonusTrait, true);
+      this.hue = domainId === "bacteria" ? 84 : domainId === "plant" ? 142 : 344;
+      this.spawnBurst(this.playerX, this.playerY, dom.color, 34);
+      this.shake(0.28, 6);
+      window.EVO.Audio.synergy();
+      if (this.cb.onBanner) {
+        this.cb.onBanner("T1 生命之树分叉", dom.icon + " " + dom.name, dom.bioEvent, "synergy");
+      }
+    }
+    this.mode = "playing";
+    this.invulnTimer = Math.max(this.invulnTimer, 0.9);
+    this.emitHud(true);
+  };
+
+  EvoEngine.prototype.applyStrategyChoice = function (strategyId) {
+    const st = window.EVO.Tree.STRATEGY_MAP[strategyId];
+    if (st) {
+      this.strategyId = strategyId;
+      const bonusTrait = st.recipe && st.recipe[0];
+      if (bonusTrait) this.addTrait(bonusTrait, true);
+      this.spawnBurst(this.playerX, this.playerY, st.color, 28);
+      this.shake(0.24, 5);
+      window.EVO.Audio.synergy();
+      if (this.cb.onBanner) {
+        this.cb.onBanner("T2 生存策略分化", st.icon + " " + st.name, st.desc, "synergy");
+      }
+    }
+    this.mode = "playing";
+    this.invulnTimer = Math.max(this.invulnTimer, 0.85);
+    this.emitHud(true);
+  };
+
+  EvoEngine.prototype.applySpeciesChoice = function (speciesId) {
+    const sp = window.EVO.Tree.SPECIES_MAP[speciesId];
+    if (sp) {
+      this.speciesId = sp.id;
+      this.speciesStyle = sp.style;
+      this.hue = sp.hue;
+      if (sp.id === "toxic_shroom") {
+        this.bottleneckCharges += 1;
+      }
+      if (sp.id === "elephant" || sp.id === "blue_whale" || sp.id === "giant_sequoia") {
+        this.addPopulation(Math.max(18, Math.round(this.population * 0.25)));
+      }
+      this.spawnBurst(this.playerX, this.playerY, sp.color, 44);
+      this.shake(0.35, 8);
+      this.whiteFlash = 0.35;
+      window.EVO.Audio.bossKill();
+      if (this.cb.onBanner) {
+        this.cb.onBanner("T3 适应辐射达成！", sp.icon + " " + sp.name, sp.perk, "synergy");
+      }
+    }
+    this.mode = "playing";
+    this.invulnTimer = Math.max(this.invulnTimer, 1.0);
+    this.emitHud(true);
+  };
+
+  EvoEngine.prototype.getLineageText = function () {
+    const parts = ["LUCA"];
+    if (this.domainId && window.EVO.Tree.DOMAIN_MAP[this.domainId]) {
+      parts.push(window.EVO.Tree.DOMAIN_MAP[this.domainId].shortName);
+    }
+    if (this.strategyId && window.EVO.Tree.STRATEGY_MAP[this.strategyId]) {
+      parts.push(window.EVO.Tree.STRATEGY_MAP[this.strategyId].name);
+    }
+    if (this.speciesId && window.EVO.Tree.SPECIES_MAP[this.speciesId]) {
+      parts.push(window.EVO.Tree.SPECIES_MAP[this.speciesId].name);
+    }
+    return parts.join(" → ");
   };
 
   EvoEngine.prototype.getMutationChoices = function (nextEpoch) {
@@ -3401,7 +4241,12 @@ window.EVO = window.EVO || {};
   EvoEngine.prototype.updateWeapons = function (dt) {
     const ep = this.getCurrentEpoch();
     const swarm = this.getSwarmMetrics();
-    const darkBonus = !ep.hasLight && this.traitLevel("bioLight") > 0 ? (this.hasSynergy("angler") ? 2.5 : 1.7) : 1;
+    const darkBonus =
+      !ep.hasLight && (this.traitLevel("bioLight") > 0 || this.speciesId === "abyss_octopus")
+        ? this.hasSynergy("angler") || this.speciesId === "abyss_octopus"
+          ? 2.4
+          : 1.7
+        : 1;
 
     const hasChargeGate = this.gates.some(function (g) {
       return !g.passed && g.y > -40 && (g.left.kind === "charge" || g.right.kind === "charge");
@@ -3410,28 +4255,32 @@ window.EVO = window.EVO || {};
 
     // 1. 前向撕裂波（自动射击敌人、盾墙、Boss、以及充能红门！）
     const fangLv = this.traitLevel("fangs");
-    const fangCd = fangLv > 0 ? Math.max(0.14, 0.36 - fangLv * 0.065) : 0.42;
+    const isCobra = this.speciesId === "king_cobra";
+    const isDandelion = this.speciesId === "dandelion_storm";
+    const fangCd = Math.max(0.11, (fangLv > 0 ? 0.35 - fangLv * 0.06 : 0.4) * (isCobra ? 0.78 : 1));
     this.fangTimer -= dt;
     if (this.fangTimer <= 0 && shouldShoot) {
       this.fangTimer = fangCd;
-      const shots = fangLv > 0 ? Math.min(1 + fangLv, 4) : 1;
+      const shots = Math.min((fangLv > 0 ? 1 + fangLv : 1) + (isDandelion ? 2 : 0), 6);
       const dmg =
         (fangLv > 0 ? 4.8 + fangLv * 3.1 : 2.6) *
         (1 + Math.log10(Math.max(1, this.population)) * 0.42) *
-        darkBonus;
-      const pierce = this.hasSynergy("swordfish") ? 3 : fangLv >= 2 ? 2 : 1;
+        darkBonus *
+        (isCobra ? 1.25 : 1);
+      const pierce = this.hasSynergy("swordfish") || isCobra ? 3 : fangLv >= 2 ? 2 : 1;
       for (let i = 0; i < shots; i++) {
-        const off = shots === 1 ? 0 : (i / (shots - 1) - 0.5) * 32;
+        const off = shots === 1 ? 0 : (i / (shots - 1) - 0.5) * (isDandelion ? 68 : 34);
         this.projectiles.push({
-          x: this.playerX + off,
+          x: this.playerX + off * 0.7,
           y: this.playerY - swarm.hitRadius * 0.55,
-          vx: off * 2.1,
+          vx: off * (isDandelion ? 3.2 : 2.1),
           vy: -470,
           r: fangLv > 0 ? 7 + fangLv : 5,
           dmg: dmg,
           pierce: pierce,
-          color: fangLv > 0 ? "#ff6b81" : "#80ffe8",
-          fang: fangLv > 0,
+          color: isCobra ? "#a8ff5c" : isDandelion ? "#ffe47a" : fangLv > 0 ? "#ff6b81" : "#80ffe8",
+          fang: fangLv > 0 || isCobra,
+          homing: this.speciesId === "electro_shark",
         });
       }
     }
@@ -3497,15 +4346,18 @@ window.EVO = window.EVO || {};
       }
     }
 
-    // 5. 光合作用（无光深渊失效）
+    // 5. 光合作用 / 大氧化产氧（荧光深海藻可在无光深渊继续发光光合！）
     const chloroLv = this.traitLevel("chloro");
-    if (chloroLv > 0 && ep.hasLight) {
+    const canPhoto = (chloroLv > 0 && (ep.hasLight || this.speciesId === "glow_kelp")) || this.speciesId === "cyanobacteria";
+    if (canPhoto) {
       this.chloroTimer -= dt;
       if (this.chloroTimer <= 0) {
-        this.chloroTimer = this.hasSynergy("sun_island") ? 0.9 : 1.35;
-        const gain = Math.max(1, Math.round(chloroLv * (this.hasSynergy("sun_island") ? 5 : 2.5) + this.population * 0.035 * chloroLv));
+        this.chloroTimer = this.speciesId === "giant_sequoia" || this.speciesId === "cyanobacteria" ? 0.8 : this.hasSynergy("sun_island") ? 0.9 : 1.35;
+        const mult = this.speciesId === "giant_sequoia" || this.speciesId === "cyanobacteria" ? 1.65 : 1;
+        const effLv = Math.max(1, chloroLv);
+        const gain = Math.max(2, Math.round((effLv * (this.hasSynergy("sun_island") ? 5 : 2.6) + this.population * 0.036 * effLv) * mult));
         this.addPopulation(gain);
-        this.addFloat(this.playerX + this.rng.range(-20, 20), this.playerY - 26, "+" + formatPop(gain) + " 🌿", "#52f28e", 13);
+        this.addFloat(this.playerX + this.rng.range(-20, 20), this.playerY - 26, "+" + formatPop(gain) + (this.speciesId === "cyanobacteria" ? " O₂" : " 🌿"), "#52f28e", 13);
       }
     }
   };
@@ -3517,9 +4369,39 @@ window.EVO = window.EVO || {};
       e.dead = true;
       this.kills += 1;
       if (!skipReward) {
-        const reward = (e.apex ? 20 : 2) + (this.traitLevel("fangs") > 0 ? 1 : 0) + (this.traitLevel("split") > 0 ? 1 : 0);
+        const reward =
+          (e.apex ? 20 : 2) +
+          (this.traitLevel("fangs") > 0 ? 1 : 0) +
+          (this.traitLevel("split") > 0 ? 1 : 0) +
+          (this.speciesId === "venus_flytrap" ? 4 : 0);
         this.addPopulation(reward);
         this.addFloat(e.x, e.y - 8, "+" + reward, e.apex ? "#ffd166" : "#4df7d8", e.apex ? 17 : 13);
+      }
+      // 嗜肉弧菌 HGT：击杀强敌概率水平基因转移偷取异系突变！
+      if (this.speciesId === "hgt_vibrio" && (e.apex || Math.random() < 0.09)) {
+        const muts = window.EVO.Data.MUTATIONS.filter(function (m) {
+          return this.traitLevel(m.id) < 3;
+        }, this);
+        if (muts.length > 0) {
+          const stolen = this.rng.pick(muts);
+          this.hgtCount += 1;
+          this.addTrait(stolen.id, true);
+          this.addFloat(e.x, e.y - 24, "HGT窃取 " + stolen.icon + stolen.name, "#ffd166", 14);
+        }
+      }
+      // 裂解噬菌体：击杀触发链式爆破伤害周围敌人！
+      if (this.speciesId === "lytic_phage" && !skipReward) {
+        this.lightning.push({
+          points: [{ x: e.x, y: e.y }, { x: e.x + 28, y: e.y - 20 }, { x: e.x - 24, y: e.y + 18 }],
+          life: 0.16,
+          maxLife: 0.16,
+        });
+        for (let k = 0; k < this.enemies.length; k++) {
+          const other = this.enemies[k];
+          if (!other.dead && other !== e && Math.hypot(other.x - e.x, other.y - e.y) < 110) {
+            this.damageEnemy(other, 14, "#a29bfe", true);
+          }
+        }
       }
       this.spawnBurst(e.x, e.y, color || "#ff8fa3", e.apex ? 26 : 10);
       if (e.apex) this.shake(0.24, 6);
@@ -3570,7 +4452,7 @@ window.EVO = window.EVO || {};
       this.spawnBoss(true);
     }
 
-    // === 纪元切换与突变三选一 ===
+    // === 纪元切换与生命之树 T1 / T2 / T3 跃迁 ===
     if (!this.finalBossSpawned && !this.boss) {
       const newEpochIdx = Math.min(TOTAL_EPOCHS - 1, Math.floor(this.elapsed / EPOCH_DURATION));
       if (newEpochIdx > this.epochIndex && newEpochIdx !== this.pendingMutEpoch) {
@@ -3578,7 +4460,14 @@ window.EVO = window.EVO || {};
         this.pendingMutEpoch = newEpochIdx;
         const epNext = this.getCurrentEpoch();
         this.mode = "paused";
-        if (this.cb.onMutationPrompt) {
+        if (newEpochIdx === 1 && !this.domainId && this.cb.onTreePrompt) {
+          this.cb.onTreePrompt("T1", epNext, window.EVO.Tree.DOMAINS);
+        } else if (newEpochIdx === 2 && this.domainId && !this.strategyId && this.cb.onTreePrompt) {
+          this.cb.onTreePrompt("T2", epNext, window.EVO.Tree.getStrategiesForDomain(this.domainId));
+        } else if (newEpochIdx === 4 && !this.speciesId && this.cb.onTreePrompt) {
+          const candidates = window.EVO.Tree.rankSpeciesCandidates(this.domainId, this.strategyId, this.traits, this.rng);
+          this.cb.onTreePrompt("T3", epNext, candidates);
+        } else if (this.cb.onMutationPrompt) {
           this.cb.onMutationPrompt(epNext, newEpochIdx + 1, TOTAL_EPOCHS, this.getMutationChoices(epNext));
         }
         this.emitHud(true);
@@ -3635,9 +4524,12 @@ window.EVO = window.EVO || {};
       }
     }
 
-    // 玩家左右丝滑追踪 + 横流推力
-    const moveSpeed = 13.5 + this.traitLevel("flagella") * 2.8 - this.traitLevel("fat") * 0.7;
-    const currentPush = ep.currentX * Math.max(0.2, 1 - this.traitLevel("flagella") * 0.25 - this.traitLevel("giant") * 0.22);
+    // 玩家左右丝滑追踪 + 横流推力（生物膜免疫洋流！）
+    const moveSpeed = 13.5 + this.traitLevel("flagella") * 2.8 + (this.speciesId === "king_cobra" || this.speciesId === "mouse" ? 3 : 0) - this.traitLevel("fat") * 0.7;
+    const currentPush =
+      this.speciesId === "biofilm"
+        ? 0
+        : ep.currentX * Math.max(0.2, 1 - this.traitLevel("flagella") * 0.25 - this.traitLevel("giant") * 0.22);
     this.targetX = clamp(this.targetX + currentPush * dt * 0.45, 28, this.width - 28);
     this.playerX = lerp(this.playerX, this.targetX, clamp(moveSpeed * dt, 0, 1));
     this.playerX = clamp(this.playerX, 28, this.width - 28);
@@ -3651,9 +4543,12 @@ window.EVO = window.EVO || {};
       this.canyonHitCd = Math.max(0, this.canyonHitCd - dt);
       const leftWall = this.canyonCenter - this.canyonHalfGap;
       const rightWall = this.canyonCenter + this.canyonHalfGap;
-      if ((this.playerX < leftWall + 14 || this.playerX > rightWall - 14) && this.canyonHitCd <= 0) {
+      const wallMargin = this.speciesId === "mouse" ? 4 : 14;
+      if ((this.playerX < leftWall + wallMargin || this.playerX > rightWall - wallMargin) && this.canyonHitCd <= 0) {
         this.canyonHitCd = 0.34;
-        const resist = Math.max(0.45, 1 - this.traitLevel("fat") * 0.22 - this.traitLevel("shell") * 0.14);
+        let resist = Math.max(0.45, 1 - this.traitLevel("fat") * 0.22 - this.traitLevel("shell") * 0.14);
+        if (this.speciesId === "elephant") resist *= 0.5;
+        if (this.speciesId === "superbug") resist *= 0.55;
         const loss = Math.max(3, Math.round(this.population * 0.13 * resist));
         this.losePopulation(loss, "ice_wall");
         this.addFloat(this.playerX, this.playerY - 36, "-" + formatPop(loss) + " 蹭冰!", "#9be2ff", 16);
@@ -3684,10 +4579,15 @@ window.EVO = window.EVO || {};
       }
     }
 
-    // 环境代谢与 G×E 适合度反噬
+    // 环境代谢与 G×E 适合度反噬（叠加 T3 物种专属环境抗性）
     if (ep.drainRate > 0 && !this.boss) {
       const fitness = this.computeFitness(ep.envKey);
-      const effectiveDrain = Math.max(0, ep.drainRate - fitness * 0.021);
+      let effectiveDrain = Math.max(0, ep.drainRate - fitness * 0.021);
+      if (this.speciesId === "superbug") effectiveDrain *= 0.55;
+      if (this.speciesId === "desert_cactus" && (ep.envKey === "famine" || ep.envKey === "cold")) effectiveDrain *= 0.35;
+      if (this.speciesId === "venus_flytrap" && ep.envKey === "famine") effectiveDrain *= 0.45;
+      if (this.speciesId === "cyanobacteria" && ep.envKey === "hypoxia") effectiveDrain = 0;
+      if (this.speciesId === "glow_kelp" && ep.envKey === "dark") effectiveDrain = 0;
       if (effectiveDrain > 0.008) {
         this.drainAcc += this.population * effectiveDrain * dt;
         if (this.drainAcc >= 1) {
@@ -3710,7 +4610,12 @@ window.EVO = window.EVO || {};
     if (this.mode !== "playing") return;
 
     const swarm = this.getSwarmMetrics();
-    const magnetRange = swarm.hitRadius + 38 + this.traitLevel("tentacle") * 45 + this.traitLevel("bioLight") * 40;
+    const magnetRange =
+      swarm.hitRadius +
+      38 +
+      this.traitLevel("tentacle") * 45 +
+      this.traitLevel("bioLight") * 40 +
+      (this.speciesId === "blue_whale" ? 185 : 0);
 
     // 营养粒
     for (let i = this.foods.length - 1; i >= 0; i--) {
@@ -3719,14 +4624,15 @@ window.EVO = window.EVO || {};
       const dy = this.playerY - f.y;
       const d = Math.hypot(dx, dy);
       if (d < magnetRange && d > 1) {
-        const pull = 340 * dt;
+        const pull = 360 * dt;
         f.x += (dx / d) * pull;
         f.y += (dy / d) * pull;
       } else {
         f.y += f.vy * dt;
       }
       if (d < swarm.hitRadius + f.r + 6) {
-        const gain = f.value * (this.traitLevel("split") > 0 ? 2 : 1);
+        const bioBonus = this.speciesId === "biofilm" ? 1.35 : 1;
+        const gain = Math.max(1, Math.round(f.value * (this.traitLevel("split") > 0 ? 2 : 1) * bioBonus));
         this.addPopulation(gain);
         this.spawnBurst(f.x, f.y, f.hue === 52 ? "#ffd166" : "#4df7d8", 4);
         window.EVO.Audio.eat();
@@ -3796,11 +4702,21 @@ window.EVO = window.EVO || {};
         bm.activeTimer -= dt;
         if (!bm.didHit && this.playerX >= bm.x - 8 && this.playerX <= bm.x + bm.w + 8) {
           bm.didHit = true;
-          const loss = Math.max(6, Math.round(this.population * 0.32));
-          this.losePopulation(loss, "beam");
-          this.addFloat(this.playerX, this.playerY - 40, "-" + formatPop(loss) + " 灼烧!", "#ff9f43", 19);
-          this.spawnBurst(this.playerX, this.playerY, "#ff9f43", 22);
-          if (this.mode !== "playing") return;
+          // 热泉极端古菌专属彩蛋：站热液喷口里反赚种群不扣血！
+          if (this.speciesId === "thermophile") {
+            const heal = Math.max(8, Math.round(this.population * 0.16));
+            this.addPopulation(heal);
+            this.addFloat(this.playerX, this.playerY - 40, "+" + formatPop(heal) + " 泡温泉!", "#ffd166", 19);
+            this.spawnBurst(this.playerX, this.playerY, "#ff8f4a", 16);
+            window.EVO.Audio.gateGood();
+          } else {
+            const beamMult = this.speciesId === "elephant" ? 0.5 : this.speciesId === "superbug" ? 0.55 : 1;
+            const loss = Math.max(6, Math.round(this.population * 0.32 * beamMult));
+            this.losePopulation(loss, "beam");
+            this.addFloat(this.playerX, this.playerY - 40, "-" + formatPop(loss) + " 灼烧!", "#ff9f43", 19);
+            this.spawnBurst(this.playerX, this.playerY, "#ff9f43", 22);
+            if (this.mode !== "playing") return;
+          }
         }
         if (bm.activeTimer <= 0) this.beams.splice(i, 1);
       }
@@ -3809,6 +4725,24 @@ window.EVO = window.EVO || {};
     // 弹丸命中：敌人 / 盾墙 / Boss / 可射击充能门！
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i];
+      // 电光鲨鱼专属：子弹自动微量追踪 Boss 或最近充能门
+      if (p.homing) {
+        let tx = null;
+        if (this.boss) {
+          tx = this.boss.x;
+        } else {
+          for (let gIdx = 0; gIdx < this.gates.length; gIdx++) {
+            const g = this.gates[gIdx];
+            if (!g.passed && g.y < p.y) {
+              if (g.left.kind === "charge") { tx = this.width * 0.25; break; }
+              if (g.right.kind === "charge") { tx = this.width * 0.75; break; }
+            }
+          }
+        }
+        if (tx !== null) {
+          p.vx += clamp((tx - p.x) * 4.5, -240, 240) * dt;
+        }
+      }
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       let consumed = false;
@@ -3927,10 +4861,12 @@ window.EVO = window.EVO || {};
       const dist = Math.hypot(e.x - this.playerX, e.y - this.playerY);
       if (dist < swarm.hitRadius + e.r * 0.75) {
         const prevCharges = this.bottleneckCharges;
-        const armorMult = Math.max(0.35, 1 - this.traitLevel("shell") * 0.22 - this.traitLevel("fat") * 0.12 - this.traitLevel("giant") * 0.12);
-        const canCrush = !e.apex && (this.traitLevel("giant") > 0 || this.traitLevel("shell") >= 2);
+        let armorMult = Math.max(0.35, 1 - this.traitLevel("shell") * 0.22 - this.traitLevel("fat") * 0.12 - this.traitLevel("giant") * 0.12);
+        if (this.speciesId === "elephant") armorMult *= 0.55;
+        if (this.speciesId === "superbug") armorMult *= 0.6;
+        const canCrush = !e.apex && (this.traitLevel("giant") > 0 || this.traitLevel("shell") >= 2 || this.speciesId === "elephant");
         const loss = canCrush ? Math.max(2, Math.round(e.dmg * armorMult * 0.6)) : Math.max(3, Math.round(e.dmg * armorMult));
-        if (canCrush) {
+        if (canCrush || this.speciesId === "desert_cactus") {
           this.damageEnemy(e, e.hp + 10, "#ffd166", true); // skipReward = true，不白赚！
         }
         this.losePopulation(loss, "predation");
@@ -3989,6 +4925,7 @@ window.EVO = window.EVO || {};
     if (this.cb.onBoss) this.cb.onBoss(null);
     const years = survived ? 10.0 : clamp((this.elapsed / TOTAL_DURATION) * 10, 0.1, 9.9);
     const cause = survived ? "win" : this.lastCause;
+    const spObj = this.speciesId ? window.EVO.Tree.SPECIES_MAP[this.speciesId] : null;
     const copy = window.EVO.Data.generateArchiveCopy({
       traits: this.traits,
       synergies: this.synergies,
@@ -4000,7 +4937,12 @@ window.EVO = window.EVO || {};
       bossRemainPct: this.lastBossRemainPct,
       bossKillSec: this.lastBossKillSec,
     });
-    const rec = window.EVO.Storage.recordRun(copy.endingId, years, this.peakPop);
+    // 如果已达成 T3 终极物种，优先使用该真实生态位名称与科学判词（灭绝时仍保留有趣败因！）
+    const finalName = spObj && (survived || cause === "predation") ? spObj.name : copy.cnName;
+    const finalLatin = spObj && (survived || cause === "predation") ? spObj.latin : copy.latin;
+    const finalQuip = spObj && survived ? spObj.quip : copy.quip;
+
+    const rec = window.EVO.Storage.recordRun(copy.endingId, years, this.peakPop, this.speciesId);
     if (survived) window.EVO.Audio.win();
     else window.EVO.Audio.extinct();
 
@@ -4022,15 +4964,20 @@ window.EVO = window.EVO || {};
         hue: this.hue,
         seed: this.seed,
         epochHistory: epochHistory,
+        lineageText: this.getLineageText(),
+        speciesId: this.speciesId,
+        speciesStyle: this.speciesStyle,
+        hgtCount: this.hgtCount,
         endingId: copy.endingId,
-        cnName: copy.cnName,
-        latin: copy.latin,
-        quip: copy.quip,
+        cnName: finalName,
+        latin: finalLatin,
+        quip: finalQuip,
         bossName: this.lastBossName,
         bossRemainPct: this.lastBossRemainPct,
         bossKillSec: this.lastBossKillSec,
-        isNewEnding: rec.isNewEnding,
+        isNewEnding: rec.isNewSpecies || rec.isNewEnding,
         unlockedCount: rec.state.unlockedEndings.length,
+        unlockedSpeciesCount: rec.state.unlockedSpecies.length,
       });
     }
   };
@@ -4045,9 +4992,10 @@ window.EVO = window.EVO || {};
       population: this.population,
       eraText: this.boss && this.boss.final ? "终局决战 · 大灭绝" : yearsLeft <= 0.05 ? "现代 · 0.0 亿年" : yearsLeft.toFixed(1) + " 亿年前",
       progress: clamp((this.elapsed / TOTAL_DURATION) * 100, 0, 100),
-      epochName: this.canyonTimer > 0 ? ep.name + " · 冰川裂缝" : ep.name,
+      epochName: this.canyonTimer > 0 ? ep.name + " · 冰川裂缝" : this.speciesId ? window.EVO.Tree.SPECIES_MAP[this.speciesId].name + " · " + ep.name : ep.name,
       traits: this.traits,
       synergies: this.synergies,
+      lineage: this.speciesId ? window.EVO.Tree.SPECIES_MAP[this.speciesId].icon : this.domainId ? window.EVO.Tree.DOMAIN_MAP[this.domainId].icon : "",
     });
   };
 
@@ -4540,6 +5488,7 @@ window.EVO = window.EVO || {};
         traits: this.traits,
         hue: (this.hue + (i % 4) * 5) % 360,
         phase: i * 0.7,
+        style: i === 0 ? this.speciesStyle : null,
         detail: i === 0 && count <= 3,
       });
     }
@@ -4614,12 +5563,14 @@ window.EVO = window.EVO || {};
   const resultCodexTip = qs("result-codex-tip");
   const codexModal = qs("codex-modal");
   const codexSummary = qs("codex-summary");
+  const codexTabs = qs("codex-tabs");
   const codexGrid = qs("codex-grid");
   const codexBest = qs("codex-best");
   const btnMute = qs("btn-mute");
 
   let bannerTimer = 0;
   let lastReport = null;
+  let activeCodexDomain = "all";
 
   // 读取持久化状态（静音/图鉴）
   const initState = window.EVO.Storage.load();
@@ -4633,7 +5584,7 @@ window.EVO = window.EVO || {};
 
   function updateCodexBadges() {
     const s = window.EVO.Storage.load();
-    codexCountStart.textContent = s.unlockedEndings.length + "/" + window.EVO.Data.ENDINGS.length;
+    codexCountStart.textContent = s.unlockedSpecies.length + "/" + window.EVO.Tree.SPECIES.length;
   }
 
   function showBanner(tag, title, sub, kind) {
@@ -4702,29 +5653,116 @@ window.EVO = window.EVO || {};
     mutationModal.classList.remove("hidden");
   }
 
-  function renderCodexModal() {
+  function renderTreeModal(tier, epoch, items) {
+    mutationGrid.innerHTML = "";
+    if (tier === "T1") {
+      mutationEraPill.textContent = "第 1 档跃迁 · 生命之树分叉";
+      mutationTitle.textContent = "LUCA 即将发生大分化";
+      mutationForecast.textContent = "选择你的主干域/界 · 前方：" + epoch.name;
+      items.forEach(function (dom) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "mutation-card has-synergy";
+        btn.innerHTML =
+          '<div class="m-icon" style="border-color:' + dom.color + '88">' + dom.icon + "</div>" +
+          '<div class="m-body">' +
+          '<div class="m-title-row"><span class="m-name">' + dom.name + '</span><span class="m-tag tier">' + dom.bioEvent + "</span></div>" +
+          '<div class="m-desc">' + dom.desc + "</div>" +
+          '<div class="m-tags"><span class="m-tag good">' + dom.goodTag + '</span><span class="m-tag bad">' + dom.badTag + "</span></div>" +
+          "</div>";
+        btn.addEventListener("click", function () {
+          mutationModal.classList.add("hidden");
+          engine.applyDomainChoice(dom.id);
+        });
+        mutationGrid.appendChild(btn);
+      });
+    } else if (tier === "T2") {
+      mutationEraPill.textContent = "第 2 档跃迁 · 生存策略分化";
+      mutationTitle.textContent = "锁定你的生态位方向";
+      mutationForecast.textContent = "不同策略会引导不同的终极物种 · 前方：" + epoch.name;
+      items.forEach(function (st) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "mutation-card has-synergy";
+        btn.innerHTML =
+          '<div class="m-icon" style="border-color:' + st.color + '88">' + st.icon + "</div>" +
+          '<div class="m-body">' +
+          '<div class="m-title-row"><span class="m-name">' + st.name + '</span><span class="m-tag tier">T2 策略</span></div>' +
+          '<div class="m-desc">' + st.desc + "</div>" +
+          '<div class="m-tags"><span class="m-tag syn">辐射向终极物种群</span></div>' +
+          "</div>";
+        btn.addEventListener("click", function () {
+          mutationModal.classList.add("hidden");
+          engine.applyStrategyChoice(st.id);
+        });
+        mutationGrid.appendChild(btn);
+      });
+    } else if (tier === "T3") {
+      mutationEraPill.textContent = "第 3 档 · 适应辐射终极跃迁";
+      mutationTitle.textContent = "根据你的基因配方涌现物种！";
+      mutationForecast.textContent = "拍板定型并解锁图鉴 · 前方：" + epoch.name;
+      items.forEach(function (entry) {
+        const sp = entry.species;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "mutation-card has-synergy";
+        const hint = entry.perfect
+          ? '<span class="m-tag syn">✦ 完美契合配方</span>'
+          : '<span class="m-tag tier">差：' + entry.missing.join("、") + "</span>";
+        btn.innerHTML =
+          '<div class="m-icon" style="border-color:' + sp.color + 'aa">' + sp.icon + "</div>" +
+          '<div class="m-body">' +
+          '<div class="m-title-row"><span class="m-name">' + sp.name + '</span><span class="m-lv">' + sp.strategyTag + "</span></div>" +
+          '<div class="m-desc">' + sp.perk + "</div>" +
+          '<div class="m-tags">' + hint + "</div>" +
+          "</div>";
+        btn.addEventListener("click", function () {
+          mutationModal.classList.add("hidden");
+          engine.applySpeciesChoice(sp.id);
+        });
+        mutationGrid.appendChild(btn);
+      });
+    }
+    mutationModal.classList.remove("hidden");
+  }
+
+  function renderCodexModal(domainFilter) {
+    if (domainFilter) activeCodexDomain = domainFilter;
     const s = window.EVO.Storage.load();
+    const allSpecies = window.EVO.Tree.SPECIES;
+    const filtered =
+      activeCodexDomain === "all"
+        ? allSpecies
+        : allSpecies.filter(function (sp) {
+            return sp.domain === activeCodexDomain;
+          });
+
     codexSummary.textContent =
-      "已发现 " + s.unlockedEndings.length + " / " + window.EVO.Data.ENDINGS.length + " 种演化终局（共演化 " + s.totalRuns + " 局）";
+      "已解锁 " + s.unlockedSpecies.length + " / " + allSpecies.length + " 种终极物种（共演化 " + s.totalRuns + " 局）";
     codexBest.textContent =
       "最高存活：" + s.bestYears.toFixed(1) + " 亿年 · 峰值种群：" + formatPop(s.bestPeakPop);
 
+    codexTabs.querySelectorAll(".cx-tab").forEach(function (tab) {
+      if (tab.dataset.domain === activeCodexDomain) tab.classList.add("active");
+      else tab.classList.remove("active");
+    });
+
     codexGrid.innerHTML = "";
-    window.EVO.Data.ENDINGS.forEach(function (end) {
-      const unlocked = s.unlockedEndings.indexOf(end.id) !== -1;
+    filtered.forEach(function (sp) {
+      const unlocked = s.unlockedSpecies.indexOf(sp.id) !== -1;
       const div = document.createElement("div");
-      div.className = "codex-item" + (unlocked ? " unlocked" : "") + (end.rare ? " rare" : "");
+      div.className = "codex-item" + (unlocked ? " unlocked rare" : "");
       div.innerHTML =
         '<div class="cx-top"><span class="cx-icon">' +
-        (unlocked ? end.icon : "❔") +
+        (unlocked ? sp.icon : "❔") +
         '</span><span class="cx-name">' +
-        (unlocked ? end.name : "未发现物种") +
+        (unlocked ? sp.name : "未解锁物种") +
         "</span></div>" +
         '<div class="cx-rarity">' +
-        end.rarity +
+        sp.strategyTag +
         "</div>" +
         '<div class="cx-desc">' +
-        (unlocked ? end.desc : "尝试不同突变组合解锁") +
+        (unlocked ? sp.perk : "配方：" + window.EVO.Tree.recipeLabel(sp)) +
         "</div>";
       codexGrid.appendChild(div);
     });
@@ -4785,6 +5823,10 @@ window.EVO = window.EVO || {};
       envWarning.classList.add("hidden");
       renderMutationModal(epoch, num, total, choices, customTag);
     },
+    onTreePrompt: function (tier, epoch, items) {
+      envWarning.classList.add("hidden");
+      renderTreeModal(tier, epoch, items);
+    },
     onEnd: function (report) {
       lastReport = report;
       envWarning.classList.add("hidden");
@@ -4792,7 +5834,7 @@ window.EVO = window.EVO || {};
       banner.classList.add("hidden");
       window.EVO.Card.render(cardCanvas, report);
       resultCodexTip.textContent =
-        "已解锁物种结局 " + report.unlockedCount + "/" + window.EVO.Data.ENDINGS.length + (report.isNewEnding ? " · 新发现!" : "");
+        "生命之树图鉴 " + report.unlockedSpeciesCount + "/" + window.EVO.Tree.SPECIES.length + (report.isNewEnding ? " · 新发现!" : "");
       updateCodexBadges();
       resultModal.classList.remove("hidden");
     },
@@ -4884,10 +5926,15 @@ window.EVO = window.EVO || {};
     updateMuteIcon();
   });
 
-  qs("btn-codex-start").addEventListener("click", renderCodexModal);
-  qs("btn-codex-result").addEventListener("click", renderCodexModal);
+  qs("btn-codex-start").addEventListener("click", function () { renderCodexModal("all"); });
+  qs("btn-codex-result").addEventListener("click", function () { renderCodexModal("all"); });
   qs("btn-codex-close").addEventListener("click", function () {
     codexModal.classList.add("hidden");
+  });
+  codexTabs.querySelectorAll(".cx-tab").forEach(function (tab) {
+    tab.addEventListener("click", function () {
+      renderCodexModal(tab.dataset.domain);
+    });
   });
 
   qs("btn-retry-same").addEventListener("click", function () {
