@@ -142,6 +142,14 @@ body {
   letter-spacing: 0.08em;
 }
 
+.hud-hp-num {
+  font-size: 10.5px;
+  font-weight: 900;
+  color: #e8fbff;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .hud-hp-state {
   font-size: 9px;
   font-weight: 800;
@@ -151,10 +159,10 @@ body {
 
 .hp-track {
   position: relative;
-  height: 11px;
-  width: 68px;
-  min-width: 64px;
-  max-width: 158px;
+  height: 12px;
+  width: 65px;
+  min-width: 65px;
+  max-width: 170px;
   border-radius: 99px;
   background: repeating-linear-gradient(
     -45deg,
@@ -164,9 +172,20 @@ body {
     rgba(130, 22, 42, 0.52) 8px
   );
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.24);
   transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1);
   box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.55);
+}
+
+.hp-ticks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0 12px,
+    rgba(4, 18, 30, 0.58) 12px 13px
+  );
 }
 
 .hp-lost-fill {
@@ -1569,14 +1588,16 @@ body {
       <!-- 顶部HUD：极简、避开刘海/状态栏 -->
       <header id="hud" class="hidden">
         <div class="hud-top">
-          <div class="hud-hp-wrap" id="hud-hp-wrap" aria-label="生命值">
+          <div class="hud-hp-wrap" id="hud-hp-wrap" aria-label="种群大小">
             <div class="hud-hp-head">
-              <span class="hud-label">生命</span>
+              <span class="hud-label">种群大小</span>
+              <span class="hud-hp-num" id="hud-hp-num">12/48</span>
               <span class="hud-hp-state" id="hud-hp-state"></span>
             </div>
             <div class="hp-track" id="hp-track">
               <div class="hp-lost-fill" id="hp-lost-fill"></div>
               <div class="hp-fill" id="hp-fill"></div>
+              <div class="hp-ticks" aria-hidden="true"></div>
             </div>
           </div>
           <div class="hud-center">
@@ -1639,7 +1660,7 @@ body {
       <!-- 首帧覆盖层：无遮挡直接看到活细胞与迎面而来的双门，点击/滑动即开 -->
       <div id="start-overlay" class="start-overlay">
         <div class="start-top-bar">
-          <span class="start-badge">生命之树 · SSR幻想觉醒 <span id="game-version" class="version-pill">v1.3.0</span></span>
+          <span class="start-badge">生命之树 · SSR幻想觉醒 <span id="game-version" class="version-pill">v1.3.1</span></span>
           <button id="btn-codex-start" class="pill-btn" type="button">图鉴 <span id="codex-count-start">0/18</span></button>
         </div>
         <div class="start-title-block">
@@ -2095,7 +2116,7 @@ window.EVO = window.EVO || {};
 
 // === src/data.js ===
 window.EVO = window.EVO || {};
-window.EVO.VERSION = "v1.3.0";
+window.EVO.VERSION = "v1.3.1";
 
 (function () {
   // 环境维度：高温、极寒、捕食、饥荒、黑暗、缺氧、洋流
@@ -3094,6 +3115,30 @@ window.EVO.VERSION = "v1.3.0";
     STAT_CARD_MAP[c.id] = c;
   });
 
+  // 种群大小条按等比数列扩格（基础 5 格，后续依次 +10, +20, +80, +640, +2560, +10240, +40960, +163840 增 1 格）
+  const POP_BAR_STEPS = [10, 20, 80, 640, 2560, 10240, 40960, 163840];
+  function calcPopBarSegments(maxHp) {
+    const base = 48;
+    let extra = 0;
+    let cur = base;
+    const target = Math.max(base, maxHp || base);
+    for (let i = 0; i < POP_BAR_STEPS.length; i++) {
+      const step = POP_BAR_STEPS[i];
+      if (target >= cur + step) {
+        extra += 1;
+        cur += step;
+      } else {
+        extra += Math.max(0, (target - cur) / step);
+        cur = target;
+        break;
+      }
+    }
+    if (target > cur) {
+      extra += Math.min(1.5, Math.log2(target / cur) * 0.45);
+    }
+    return 5 + extra;
+  }
+
   window.EVO.Data = {
     ENV_LABELS: ENV_LABELS,
     STAT_META: STAT_META,
@@ -3109,6 +3154,7 @@ window.EVO.VERSION = "v1.3.0";
     ENDINGS: ENDINGS,
     ENDING_MAP: ENDING_MAP,
     BOSS_BY_EPOCH: BOSS_BY_EPOCH,
+    calcPopBarSegments: calcPopBarSegments,
     generateSchedule: generateSchedule,
     generateEndlessEpoch: generateEndlessEpoch,
     buildRunBiography: buildRunBiography,
@@ -8459,12 +8505,16 @@ window.EVO = window.EVO || {};
       }
     }
 
-    // 6. 脚下极简动态血条（长度随 maxHp 扩张，扣血用异色标明）
+    // 6. 脚下动态种群条（等比扩格 + 格子刻度 + 种群数字）
     if (this.mode === "playing") {
       const maxHp = Math.max(24, this.stats.maxHp || 48);
       const hpRatio = clamp(this.population / maxHp, 0, 1);
       const lostRatio = clamp(Math.max(this.population, this.lostBarHp) / maxHp, 0, 1);
-      const barW = clamp(44 + Math.log10(Math.max(1, maxHp / 48)) * 30, 44, 112);
+      const segs = window.EVO.Data && window.EVO.Data.calcPopBarSegments
+        ? window.EVO.Data.calcPopBarSegments(maxHp)
+        : 5 + Math.log10(Math.max(1, maxHp / 48)) * 3;
+      const segW = 9;
+      const barW = clamp(Math.round(segs * segW), 45, 118);
       const barH = 6;
       const bx = this.playerX - barW / 2;
       const by = this.playerY + swarm.spread * 0.72 + swarm.cellRadius * 0.9 + 11;
@@ -8477,9 +8527,30 @@ window.EVO = window.EVO || {};
       }
       ctx.fillStyle = hpRatio < 0.24 ? "#ff4757" : hpRatio < 0.48 ? "#ffd166" : "#4df7d8";
       ctx.fillRect(bx, by, barW * hpRatio, barH);
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.36)";
+
+      // 格子刻度线（每 9px 为 1 格，等比扩张）
+      ctx.strokeStyle = "rgba(4, 18, 30, 0.68)";
+      ctx.lineWidth = 1;
+      for (let tx = segW; tx < barW - 2; tx += segW) {
+        ctx.beginPath();
+        ctx.moveTo(bx + tx, by);
+        ctx.lineTo(bx + tx, by + barH);
+        ctx.stroke();
+      }
+
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.4)";
       ctx.lineWidth = 1;
       ctx.strokeRect(bx, by, barW, barH);
+
+      // 清晰显示种群大小数字
+      const popLabel = "种群 " + formatPop(this.population) + "/" + formatPop(maxHp);
+      ctx.font = "800 10px -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif";
+      ctx.textAlign = "center";
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = "rgba(4, 14, 24, 0.85)";
+      ctx.strokeText(popLabel, this.playerX, by + barH + 11);
+      ctx.fillStyle = "#dffbff";
+      ctx.fillText(popLabel, this.playerX, by + barH + 11);
     }
 
     ctx.restore();
@@ -8505,6 +8576,7 @@ window.EVO = window.EVO || {};
   const cardCanvas = qs("card-canvas");
   const hud = qs("hud");
   const hudHpWrap = qs("hud-hp-wrap");
+  const hudHpNum = qs("hud-hp-num");
   const hudHpState = qs("hud-hp-state");
   const hpTrack = qs("hp-track");
   const hpLostFill = qs("hp-lost-fill");
@@ -8895,13 +8967,19 @@ window.EVO = window.EVO || {};
       const lostVal = Math.max(hpVal, info.lostBarHp || hpVal);
       const hpPct = Math.max(0, Math.min(100, (hpVal / maxHp) * 100));
       const lostPct = Math.max(hpPct, Math.min(100, (lostVal / maxHp) * 100));
-      const trackW = Math.round(Math.max(66, Math.min(156, 66 + Math.log10(Math.max(1, maxHp / 48)) * 40)));
+      const segs = window.EVO.Data && window.EVO.Data.calcPopBarSegments
+        ? window.EVO.Data.calcPopBarSegments(maxHp)
+        : 5 + Math.log10(Math.max(1, maxHp / 48)) * 3;
+      const trackW = Math.round(Math.max(65, Math.min(170, segs * 13)));
       hpTrack.style.width = trackW + "px";
       hpFill.style.width = hpPct.toFixed(1) + "%";
       hpLostFill.style.width = lostPct.toFixed(1) + "%";
       hpFill.classList.toggle("low", hpPct < 24);
       hpFill.classList.toggle("warn", hpPct >= 24 && hpPct < 48);
       hudHpWrap.classList.toggle("hurt", Boolean(info.hurtActive));
+      if (hudHpNum) {
+        hudHpNum.textContent = formatPop(hpVal) + "/" + formatPop(maxHp);
+      }
       hudHpState.textContent = info.hurtActive ? "受伤" : hpPct < 24 ? "危急" : "";
 
       // 当前物种身份条 & 下一级提示

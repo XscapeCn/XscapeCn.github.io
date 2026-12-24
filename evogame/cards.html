@@ -1669,7 +1669,7 @@ body.compact .sp-canvas-wrap {
         <div class="hero-eyebrow">
           <a class="back-link" href="./index.html" id="back-to-game">← 返回游戏</a>
           <span class="badge-pill">深海演化档案 · 独立图鉴页</span>
-          <span class="badge-pill" id="cards-version">v1.3.0</span>
+          <span class="badge-pill" id="cards-version">v1.3.1</span>
           <span class="badge-source" id="save-status-badge">读取存档中…</span>
         </div>
         <h1 class="hero-title">给你十亿年 · <span>进化卡图鉴</span></h1>
@@ -1955,7 +1955,7 @@ window.EVO = window.EVO || {};
 
 // === src/data.js ===
 window.EVO = window.EVO || {};
-window.EVO.VERSION = "v1.3.0";
+window.EVO.VERSION = "v1.3.1";
 
 (function () {
   // 环境维度：高温、极寒、捕食、饥荒、黑暗、缺氧、洋流
@@ -2954,6 +2954,30 @@ window.EVO.VERSION = "v1.3.0";
     STAT_CARD_MAP[c.id] = c;
   });
 
+  // 种群大小条按等比数列扩格（基础 5 格，后续依次 +10, +20, +80, +640, +2560, +10240, +40960, +163840 增 1 格）
+  const POP_BAR_STEPS = [10, 20, 80, 640, 2560, 10240, 40960, 163840];
+  function calcPopBarSegments(maxHp) {
+    const base = 48;
+    let extra = 0;
+    let cur = base;
+    const target = Math.max(base, maxHp || base);
+    for (let i = 0; i < POP_BAR_STEPS.length; i++) {
+      const step = POP_BAR_STEPS[i];
+      if (target >= cur + step) {
+        extra += 1;
+        cur += step;
+      } else {
+        extra += Math.max(0, (target - cur) / step);
+        cur = target;
+        break;
+      }
+    }
+    if (target > cur) {
+      extra += Math.min(1.5, Math.log2(target / cur) * 0.45);
+    }
+    return 5 + extra;
+  }
+
   window.EVO.Data = {
     ENV_LABELS: ENV_LABELS,
     STAT_META: STAT_META,
@@ -2969,6 +2993,7 @@ window.EVO.VERSION = "v1.3.0";
     ENDINGS: ENDINGS,
     ENDING_MAP: ENDING_MAP,
     BOSS_BY_EPOCH: BOSS_BY_EPOCH,
+    calcPopBarSegments: calcPopBarSegments,
     generateSchedule: generateSchedule,
     generateEndlessEpoch: generateEndlessEpoch,
     buildRunBiography: buildRunBiography,
