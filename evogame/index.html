@@ -249,7 +249,7 @@ body {
 .hud-xp-tag {
   font-size: 9.5px;
   font-weight: 800;
-  color: #aeeeff;
+  color: #7dd3fc;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.72);
   white-space: nowrap;
 }
@@ -1361,12 +1361,13 @@ body {
 
 /* 经验条 + 8维紧凑面板 + T1硬门槛徽章 + 无尽按钮 */
 .hud-xp-track {
-  height: 4px;
+  height: 5px;
   margin: 0 auto 3px;
   width: 92%;
   max-width: 210px;
   border-radius: 99px;
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(15, 42, 74, 0.72);
+  border: 1px solid rgba(56, 189, 248, 0.28);
   overflow: hidden;
 }
 
@@ -1374,7 +1375,8 @@ body {
   height: 100%;
   width: 0%;
   border-radius: 99px;
-  background: linear-gradient(90deg, #52f28e, #7be3ff);
+  background: linear-gradient(90deg, #2563eb, #38bdf8, #7dd3fc);
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.55);
   transition: width 0.1s linear;
 }
 
@@ -1539,7 +1541,7 @@ body {
         </div>
         <div class="hud-meta-row">
           <span class="hud-species-pill tier-0" id="hud-species">🧬 LUCA · 单细胞祖源</span>
-          <span class="hud-xp-tag" id="hud-xp-tag">⚡ 下一级：普通强化</span>
+          <span class="hud-xp-tag" id="hud-xp-tag">⚡ 蓝色能量 · 普通强化</span>
         </div>
         <div id="hud-stats" class="hud-stats">
           <span class="stat-pill" id="stat-lv">Lv.1</span>
@@ -4527,7 +4529,7 @@ window.EVO = window.EVO || {};
     this.epochBossSpawned = false;
     this.level = 1;
     this.xp = 0;
-    this.xpNext = 42;
+    this.xpNext = 126;
     this.nextUpgradeKind = "normal";
     this.pendingModalQueue = [];
     this.pendingMutEpoch = -1;
@@ -4609,6 +4611,10 @@ window.EVO = window.EVO || {};
     this.canyonSpawnedForEpoch = {};
     this.wallSpawnedForEpoch = {};
     this.beamSpawnedForEpoch = {};
+    this.midActEvoDone = {};
+    this.eliteEvoCount = 0;
+    this.fullChargeGates = 0;
+    this.evoCardsEarned = 0;
 
     // 冷却计时器
     this.spawnFoodTimer = 0.35;
@@ -4847,32 +4853,53 @@ window.EVO = window.EVO || {};
     if (this.xp >= this.xpNext && !this.boss) {
       this.xp -= this.xpNext;
       this.level += 1;
-      // 整体能量节奏拉长 3 倍，避免开局 5s 连跳 3 次升级
+      // 双轨制：蓝色能量条仅触发普通强化；前期门槛 3 倍起步，后续稳步维持 15–20s/次
       this.xpNext = this.inIntro
-        ? 42 + this.introUpgrades * 24
-        : Math.round((28 + this.level * 11) * 3);
-      this.openEvolutionUpgrade();
+        ? 126 + (this.introUpgrades + 1) * 42
+        : Math.min(420, Math.round(155 + (this.level - 1) * 24));
+      this.openEvolutionUpgrade("normal");
     }
   };
 
-  EvoEngine.prototype.openEvolutionUpgrade = function () {
+  EvoEngine.prototype.openEvolutionUpgrade = function (kindOverride, customTag) {
     const ep = this.getCurrentEpoch();
-    const kind = this.inIntro ? "normal" : this.nextUpgradeKind;
-    if (!this.inIntro) {
-      this.nextUpgradeKind = kind === "normal" ? "evo" : "normal";
+    const kind = kindOverride === "evo" && !this.inIntro ? "evo" : "normal";
+    this.nextUpgradeKind = "normal";
+    if (this.mode !== "playing") {
+      this.pendingModalQueue.push({ kind: kind, tag: customTag || null });
+      return;
     }
     const choices = this.getEvolutionChoices(ep, kind);
+    if (!choices || choices.length === 0) return;
     this.mode = "paused";
     window.EVO.Audio.synergy();
-    const tag = this.inIntro
+    const tag = customTag
+      ? customTag
+      : this.inIntro
       ? "普通强化 · 初生演化 " + (this.introUpgrades + 1) + "/3"
       : kind === "evo"
-      ? "🧬 进化卡升级 · Lv." + this.level
-      : "普通强化 · Lv." + this.level;
+      ? "🧬 关键节点 · 进化卡升级"
+      : "⚡ 蓝色能量 · 普通强化 Lv." + this.level;
     if (this.cb.onMutationPrompt) {
       this.cb.onMutationPrompt(ep, this.epochIndex + 1, TOTAL_EPOCHS, choices, tag, kind);
     }
     this.emitHud(true);
+  };
+
+  EvoEngine.prototype.triggerEvoCardMilestone = function (tag) {
+    if (this.inIntro || this.mode === "ended") return;
+    const ep = this.getCurrentEpoch();
+    if (this.getMutationChoices(ep).length === 0) return;
+    this.evoCardsEarned += 1;
+    this.openEvolutionUpgrade("evo", tag || "🧬 关键节点 · 进化卡升级");
+  };
+
+  EvoEngine.prototype.drainModalQueue = function () {
+    if (this.mode !== "playing" || this.boss || this.pendingModalQueue.length === 0) return;
+    const next = this.pendingModalQueue.shift();
+    if (next) {
+      this.openEvolutionUpgrade(next.kind, next.tag);
+    }
   };
 
   EvoEngine.prototype.addEpochProgress = function (amount) {
@@ -5067,7 +5094,7 @@ window.EVO = window.EVO || {};
     // 满血溢出不浪费：自动转化为微量经验点数，且绝不触发无限递归
     if (overflow > 0 && this.mode === "playing" && !this._inOverflowXp) {
       this._inOverflowXp = true;
-      this.gainXp(Math.min(8, overflow * 0.18));
+      this.gainXp(Math.min(4, overflow * 0.08));
       this._inOverflowXp = false;
     }
   };
@@ -5138,8 +5165,8 @@ window.EVO = window.EVO || {};
     this.epochIndex = 0;
     this.epochProgress = 0;
     this.epochBossSpawned = false;
-    this.xpNext = 84;
-    this.nextUpgradeKind = "evo";
+    this.xpNext = 185;
+    this.nextUpgradeKind = "normal";
     this.gates = [];
     this.enemies = [];
     this.spawnGateTimer = 7.5;
@@ -5188,6 +5215,7 @@ window.EVO = window.EVO || {};
       }
     }
     this.emitHud(true);
+    this.drainModalQueue();
   };
 
   EvoEngine.prototype.applyMutationChoice = function (traitId) {
@@ -5250,6 +5278,7 @@ window.EVO = window.EVO || {};
       this.cb.onBanner("进入第 " + ep.act + " 幕 · " + ep.name, ep.foreshadow, ep.forecast, this.epochIndex >= 3 ? "bottleneck" : "synergy");
     }
     this.emitHud(true);
+    this.drainModalQueue();
   };
 
   EvoEngine.prototype.applyStrategyChoice = function (strategyId) {
@@ -5806,25 +5835,18 @@ window.EVO = window.EVO || {};
     };
   };
 
-  EvoEngine.prototype.makeGateOption = function (preferTrait) {
+  EvoEngine.prototype.makeGateOption = function (preferXp) {
     const r = this.rng.next();
-    if (preferTrait || r < 0.34) {
-      const pool = window.EVO.Data.MUTATIONS.filter(
-        function (m) {
-          return this.traitLevel(m.id) < 3;
-        }.bind(this)
-      );
-      if (pool.length > 0) {
-        const m = this.rng.pick(pool);
-        return {
-          label: m.name,
-          sub: m.goodTag,
-          icon: m.icon,
-          color: m.color,
-          kind: "trait",
-          traitId: m.id,
-        };
-      }
+    if (preferXp || r < 0.30) {
+      const xpGain = Math.round(28 + this.level * 5);
+      return {
+        label: "+" + xpGain + " 蓝能量",
+        sub: "加速普通强化",
+        icon: "⚡",
+        color: "#38bdf8",
+        kind: "xp",
+        value: xpGain,
+      };
     }
     if (r < 0.68) {
       const mult = this.traitLevel("split") > 0 ? 1.85 : 1.55;
@@ -5956,9 +5978,22 @@ window.EVO = window.EVO || {};
         this.stats.maxHp = Math.min(500000, Math.round(this.stats.maxHp * 2.1));
         const gain = Math.max(12, Math.round(this.population * 1.1));
         this.addPopulation(gain);
-        this.addFloat(this.playerX, this.playerY - 46, "×2.1! (+" + formatPop(gain) + ")", "#ffd166", 19);
+        this.fullChargeGates += 1;
+        const chargeStep = this.fullChargeGates % 3;
+        this.addFloat(
+          this.playerX,
+          this.playerY - 46,
+          chargeStep === 0
+            ? "×2.1 充能共鸣! (3/3 进化卡)"
+            : "×2.1! (+" + formatPop(gain) + ") · 充能" + chargeStep + "/3",
+          "#ffd166",
+          19
+        );
         this.spawnBurst(this.playerX, this.playerY, "#ffd166", 26);
         window.EVO.Audio.gateGood();
+        if (chargeStep === 0) {
+          this.triggerEvoCardMilestone("⚡ 充能门满格共鸣 (3/3) · 进化卡");
+        }
       } else if (opt.val >= 0) {
         const add = Math.max(2, Math.round(opt.val));
         this.addPopulation(add);
@@ -5993,6 +6028,11 @@ window.EVO = window.EVO || {};
       this.addPopulation(scaledAdd);
       this.addFloat(this.playerX, this.playerY - 40, "+" + formatPop(scaledAdd), "#73f0ff", 17);
       this.spawnBurst(this.playerX, this.playerY, "#73f0ff", 16);
+      window.EVO.Audio.gateGood();
+    } else if (opt.kind === "xp") {
+      this.gainXp(opt.value);
+      this.addFloat(this.playerX, this.playerY - 40, "+" + opt.value + " 蓝能量", "#38bdf8", 17);
+      this.spawnBurst(this.playerX, this.playerY, "#38bdf8", 18);
       window.EVO.Audio.gateGood();
     } else if (opt.kind === "trait") {
       this.addTrait(opt.traitId, false);
@@ -6475,6 +6515,10 @@ window.EVO = window.EVO || {};
           });
         }
         this.addFloat(e.x, e.y - 8, isElite ? "反杀巨怪!" : "击破! +经验", isElite ? "#ffd166" : "#52f28e", isElite ? 17 : 13);
+        if (!this.inIntro && isElite && (this.eliteEvoCount < 1 || (this.isEndless && this.eliteEvoCount < this.epochIndex - 2))) {
+          this.eliteEvoCount += 1;
+          this.triggerEvoCardMilestone("⚔️ 斩杀精英巨怪 · 进化卡");
+        }
       }
       // 嗜肉弧菌 HGT：击杀强敌概率水平基因转移偷取异系突变！
       if (this.speciesId === "hgt_vibrio" && (e.apex || Math.random() < 0.09)) {
@@ -6627,6 +6671,11 @@ window.EVO = window.EVO || {};
     // 各纪元专属险道（去掉自动刷 midBoss，改由进度条 100% 强制触发！）
     const epPct = this.inIntro ? 0 : this.epochProgress / (ep.goal || 380);
     if (!this.boss && !this.inIntro) {
+      if (epPct >= 0.5 && !this.midActEvoDone[this.epochIndex] && !this.epochBossSpawned) {
+        this.midActEvoDone[this.epochIndex] = true;
+        this.triggerEvoCardMilestone("🧬 第 " + ep.act + " 幕中段 · 进化卡");
+        if (this.mode !== "playing") return;
+      }
       if (this.epochIndex === 0 && epPct > 0.42 && !this.beamSpawnedForEpoch[0]) {
         this.beamSpawnedForEpoch[0] = true;
         this.spawnBeamVolley(1, true);
@@ -7265,7 +7314,9 @@ window.EVO = window.EVO || {};
       hurtActive: this.hurtPulseTimer > 0,
       speciesText: spStatus.text,
       speciesTier: spStatus.tier,
-      nextUpgradeKind: this.inIntro ? "normal" : this.nextUpgradeKind,
+      nextUpgradeKind: "normal",
+      fullChargeGates: this.fullChargeGates,
+      evoCardsEarned: this.evoCardsEarned,
       level: this.level,
       xpPct: clamp((this.xp / Math.max(1, this.xpNext)) * 100, 0, 100),
       inIntro: this.inIntro,
@@ -8444,14 +8495,19 @@ window.EVO = window.EVO || {};
         hudSpecies.textContent = info.speciesText || "🧬 LUCA · 单细胞祖源";
         hudSpecies.className = "hud-species-pill tier-" + (info.speciesTier || 0);
       }
-      const nextIsEvo = info.nextUpgradeKind === "evo";
       if (hudXpFill) {
         hudXpFill.style.width = (info.xpPct || 0).toFixed(1) + "%";
-        hudXpFill.classList.toggle("next-evo", nextIsEvo);
+        hudXpFill.classList.remove("next-evo");
       }
       if (hudXpTag) {
-        hudXpTag.classList.toggle("next-evo", nextIsEvo);
-        hudXpTag.textContent = nextIsEvo ? "🧬 下一级：进化卡" : "⚡ 下一级：普通强化";
+        hudXpTag.classList.remove("next-evo");
+        if (info.inIntro) {
+          hudXpTag.textContent = "⚡ 蓝色能量 · 初生普通强化";
+        } else {
+          const chargeMod = (info.fullChargeGates || 0) % 3;
+          hudXpTag.textContent =
+            "⚡ 蓝色能量 · 普通强化" + (chargeMod > 0 ? " · 充能" + chargeMod + "/3" : "");
+        }
       }
 
       hudEra.textContent = info.eraText;
