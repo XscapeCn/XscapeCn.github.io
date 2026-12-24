@@ -255,10 +255,10 @@ body {
 .stat-pill {
   flex-shrink: 0;
   white-space: nowrap;
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-  padding: 2px 6px;
+  padding: 2px 5px;
   border-radius: 99px;
   background: rgba(6, 20, 34, 0.82);
   border: 1px solid rgba(130, 232, 255, 0.26);
@@ -6342,6 +6342,8 @@ window.EVO = window.EVO || {};
       { x: pad + halfW + gap, side: "right", data: g.right },
     ];
     const alpha = g.passed ? 0.25 : 0.96;
+    const revealed = this.canSeeThroughIllusion();
+    const nowTime = this.globalTime;
     ctx.save();
     ctx.globalAlpha = alpha;
     opts.forEach(function (item) {
@@ -6351,8 +6353,7 @@ window.EVO = window.EVO || {};
       const isCharge = d.kind === "charge";
       const isTrap = d.kind === "trap";
       // 近克苏鲁理智伪装门：没识破时闪烁伪装成紫金增益门，有发光诱饵直接识破！
-      const revealed = this.canSeeThroughIllusion();
-      const showFake = Boolean(d.disguisedTrap && !revealed && Math.floor(this.globalTime * 2.4) % 2 === 0);
+      const showFake = Boolean(d.disguisedTrap && !revealed && Math.floor(nowTime * 2.4) % 2 === 0);
       const dispColor = showFake ? d.fakeColor : d.color;
       const dispLabel = showFake ? d.fakeLabel : d.label;
       const dispSub = d.disguisedTrap && revealed ? "已识破伪装!" : showFake ? d.fakeSub : d.sub;
