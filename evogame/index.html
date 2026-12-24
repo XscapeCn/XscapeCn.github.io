@@ -1504,6 +1504,61 @@ body {
   box-shadow: 0 8px 24px rgba(168, 85, 247, 0.35);
 }
 
+.version-pill {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 99px;
+  font-size: 10px;
+  font-weight: 800;
+  color: #7dd3fc;
+  background: rgba(14, 48, 72, 0.85);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  letter-spacing: 0.2px;
+}
+
+.m-tag.recipe {
+  background: linear-gradient(90deg, rgba(255, 209, 102, 0.24), rgba(82, 242, 142, 0.22));
+  color: #fff0a8;
+  border: 1px solid rgba(255, 209, 102, 0.65);
+}
+
+.mutation-actions {
+  display: flex;
+  justify-content: center;
+  margin-top: 10px;
+}
+
+.reroll-btn {
+  padding: 8px 16px;
+  border-radius: 99px;
+  border: 1px solid rgba(125, 211, 252, 0.52);
+  background: rgba(12, 38, 60, 0.88);
+  color: #bcebff;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.15s ease, opacity 0.15s ease;
+}
+
+.reroll-btn:hover:not(:disabled) {
+  background: rgba(24, 66, 102, 0.95);
+  transform: translateY(-1px);
+}
+
+.reroll-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.hud-xp-tag.overclock {
+  color: #ffe38f;
+}
+
+.hud-xp-tag.frenzy {
+  color: #fdba74;
+}
+
 </style>
 </head>
 <body>
@@ -1584,7 +1639,7 @@ body {
       <!-- 首帧覆盖层：无遮挡直接看到活细胞与迎面而来的双门，点击/滑动即开 -->
       <div id="start-overlay" class="start-overlay">
         <div class="start-top-bar">
-          <span class="start-badge">生命之树 · SSR幻想觉醒</span>
+          <span class="start-badge">生命之树 · SSR幻想觉醒 <span id="game-version" class="version-pill">v1.3.0</span></span>
           <button id="btn-codex-start" class="pill-btn" type="button">图鉴 <span id="codex-count-start">0/18</span></button>
         </div>
         <div class="start-title-block">
@@ -1611,6 +1666,9 @@ body {
             <div class="modal-stats-grid" id="modal-stats-grid"></div>
           </div>
           <div class="mutation-grid" id="mutation-grid"></div>
+          <div class="mutation-actions hidden" id="mutation-actions">
+            <button id="btn-reroll-cards" class="reroll-btn" type="button">🎲 换一批 (剩余 3)</button>
+          </div>
         </div>
       </div>
 
@@ -2037,6 +2095,7 @@ window.EVO = window.EVO || {};
 
 // === src/data.js ===
 window.EVO = window.EVO || {};
+window.EVO.VERSION = "v1.3.0";
 
 (function () {
   // 环境维度：高温、极寒、捕食、饥荒、黑暗、缺氧、洋流
@@ -2189,6 +2248,55 @@ window.EVO = window.EVO || {};
       goodTag: "双抗↑",
       badTag: "不加攻击",
       minLevel: 4,
+    },
+    {
+      id: "st_berserk",
+      kind: "stat",
+      name: "狂暴腺体",
+      icon: "💢",
+      color: "#ff4757",
+      short: "大幅提高攻击与攻速，代价是热抗下降",
+      deltas: { atk: 14, aspd: 0.6, heatRes: -8 },
+      goodTag: "输出↑↑",
+      badTag: "热抗-8",
+      minLevel: 6,
+    },
+    {
+      id: "st_abyss_core",
+      kind: "stat",
+      name: "深渊高压核",
+      icon: "🪨",
+      color: "#ffd166",
+      short: "护甲与繁殖双双暴涨，但更怕极寒",
+      deltas: { def: 12, regen: 1.8, coldRes: -8 },
+      goodTag: "坦度↑↑",
+      badTag: "冷抗-8",
+      minLevel: 6,
+    },
+    {
+      id: "st_hyper_split",
+      kind: "stat",
+      name: "过载裂殖",
+      icon: "🧬",
+      color: "#38bdf8",
+      short: "种群上限与攻速大幅跃升，防御小幅降低",
+      deltas: { maxHp: 48, aspd: 0.5, def: -5 },
+      healRatio: 0.35,
+      goodTag: "上限/攻速↑↑",
+      badTag: "防御-5",
+      minLevel: 6,
+    },
+    {
+      id: "st_thermo_shift",
+      kind: "stat",
+      name: "极端驯化",
+      icon: "🧪",
+      color: "#c084fc",
+      short: "牺牲少量血量上限，换取双极高额抗性",
+      deltas: { heatRes: 20, coldRes: 20, maxHp: -10 },
+      goodTag: "双抗↑↑",
+      badTag: "上限-10",
+      minLevel: 6,
     },
   ];
 
@@ -4533,6 +4641,10 @@ window.EVO = window.EVO || {};
     this.nextUpgradeKind = "normal";
     this.pendingModalQueue = [];
     this.pendingMutEpoch = -1;
+    this.rerollsLeft = 3;
+    this.overclockTimer = 0;
+    this.frenzyTimer = 0;
+    this.lastUpgradePrompt = null;
     this.scrollY = 0;
 
     // 显式 8 维基础数值系统（移速/攻击/防御/血量上限/攻速/繁殖/热抗/冷抗）
@@ -4853,15 +4965,43 @@ window.EVO = window.EVO || {};
     if (this.xp >= this.xpNext && !this.boss) {
       this.xp -= this.xpNext;
       this.level += 1;
-      // 双轨制：蓝色能量条仅触发普通强化；前期门槛 3 倍起步，后续稳步维持 15–20s/次
+      if (!this.inIntro && this.level >= 11) {
+        // 后期满 10 级后免弹窗打断心流：改为自动触发「基因超频爆发」！
+        this.xpNext = Math.min(920, Math.round(460 + (this.level - 10) * 65));
+        this.triggerOverclockPulse();
+        this.emitHud(true);
+        return;
+      }
+      // 前期 3 倍起步，中后期二次曲线稳步爬坡，告别 420 封顶刷屏
       this.xpNext = this.inIntro
         ? 126 + (this.introUpgrades + 1) * 42
-        : Math.min(420, Math.round(155 + (this.level - 1) * 24));
+        : Math.round(165 + (this.level - 1) * 32 + Math.pow(Math.max(0, this.level - 3), 2) * 5);
       this.openEvolutionUpgrade("normal");
     }
   };
 
-  EvoEngine.prototype.openEvolutionUpgrade = function (kindOverride, customTag) {
+  EvoEngine.prototype.triggerOverclockPulse = function () {
+    const st = this.computeCombatStats();
+    this.applyStatDeltas({ atk: 3, maxHp: 18 }, 0.35);
+    this.addPopulation(Math.max(10, Math.round(this.stats.maxHp * 0.14)));
+    this.overclockTimer = 5.5;
+    this.beams = [];
+    this.spawnRing(this.playerX, this.playerY, Math.max(this.width, this.height) * 0.72, "#38bdf8", 0.55);
+    this.spawnBurst(this.playerX, this.playerY, "#7dd3fc", 28);
+    this.shake(0.22, 5);
+    window.EVO.Audio.synergy();
+    const pulseDmg = Math.max(22, Math.round(st.dps * 1.15));
+    for (let i = this.enemies.length - 1; i >= 0; i--) {
+      const e = this.enemies[i];
+      if (!e.dead) this.damageEnemy(e, pulseDmg, "#38bdf8");
+    }
+    if (this.boss) {
+      this.damageBoss(Math.max(24, Math.round(st.dps * 0.85)), "#38bdf8", true);
+    }
+    this.addFloat(this.playerX, this.playerY - 48, "⚡ 基因超频爆发! 攻速+40% (Lv." + this.level + ")", "#7dd3fc", 17);
+  };
+
+  EvoEngine.prototype.openEvolutionUpgrade = function (kindOverride, customTag, excludeIds) {
     const ep = this.getCurrentEpoch();
     const kind = kindOverride === "evo" && !this.inIntro ? "evo" : "normal";
     this.nextUpgradeKind = "normal";
@@ -4869,7 +5009,7 @@ window.EVO = window.EVO || {};
       this.pendingModalQueue.push({ kind: kind, tag: customTag || null });
       return;
     }
-    const choices = this.getEvolutionChoices(ep, kind);
+    const choices = this.getEvolutionChoices(ep, kind, excludeIds);
     if (!choices || choices.length === 0) return;
     this.mode = "paused";
     window.EVO.Audio.synergy();
@@ -4880,10 +5020,35 @@ window.EVO = window.EVO || {};
       : kind === "evo"
       ? "🧬 关键节点 · 进化卡升级"
       : "⚡ 蓝色能量 · 普通强化 Lv." + this.level;
+    this.lastUpgradePrompt = {
+      kind: kind,
+      tag: tag,
+      choices: choices.map(function (c) { return c.def && c.def.id; }).filter(Boolean),
+    };
     if (this.cb.onMutationPrompt) {
       this.cb.onMutationPrompt(ep, this.epochIndex + 1, TOTAL_EPOCHS, choices, tag, kind);
     }
     this.emitHud(true);
+  };
+
+  EvoEngine.prototype.rerollCurrentUpgrade = function () {
+    if (this.mode !== "paused" || this.rerollsLeft <= 0 || !this.lastUpgradePrompt) return false;
+    const ep = this.getCurrentEpoch();
+    const prev = this.lastUpgradePrompt;
+    const choices = this.getEvolutionChoices(ep, prev.kind, prev.choices);
+    if (!choices || choices.length === 0) return false;
+    this.rerollsLeft -= 1;
+    this.lastUpgradePrompt = {
+      kind: prev.kind,
+      tag: prev.tag,
+      choices: choices.map(function (c) { return c.def && c.def.id; }).filter(Boolean),
+    };
+    window.EVO.Audio.mutate();
+    if (this.cb.onMutationPrompt) {
+      this.cb.onMutationPrompt(ep, this.epochIndex + 1, TOTAL_EPOCHS, choices, prev.tag, prev.kind);
+    }
+    this.emitHud(true);
+    return true;
   };
 
   EvoEngine.prototype.triggerEvoCardMilestone = function (tag) {
@@ -4949,10 +5114,11 @@ window.EVO = window.EVO || {};
     const isAwFly = this.awakeningId === "t4_flytrap";
     const isAwPhage = this.awakeningId === "t4_phage";
 
+    const buffAspdMult = (this.overclockTimer > 0 ? 1.4 : 1) * (this.frenzyTimer > 0 ? 1.55 : 1);
     const fireRate = clamp(
-      st.aspd * (isCobra ? 1.18 : 1) * (isAwEel ? 1.28 : 1) * tempFx.aspdMult,
+      st.aspd * (isCobra ? 1.18 : 1) * (isAwEel ? 1.28 : 1) * tempFx.aspdMult * buffAspdMult,
       0.8,
-      7.0
+      9.5
     );
     const shots = Math.min((fangLv > 0 ? 1 + fangLv : 1) + (isDandelion || isAwFly ? 2 : 0), 6);
     const baseDmg =
@@ -5094,13 +5260,16 @@ window.EVO = window.EVO || {};
     // 满血溢出不浪费：自动转化为微量经验点数，且绝不触发无限递归
     if (overflow > 0 && this.mode === "playing" && !this._inOverflowXp) {
       this._inOverflowXp = true;
-      this.gainXp(Math.min(4, overflow * 0.08));
+      this.gainXp(Math.min(2, overflow * 0.04));
       this._inOverflowXp = false;
     }
   };
 
   EvoEngine.prototype.losePopulation = function (loss, cause) {
-    if (this.invulnTimer > 0 || loss <= 0 || this.mode !== "playing") return;
+    if ((this.invulnTimer > 0 && cause !== "sacrifice") || loss <= 0 || this.mode !== "playing") return;
+    if (this.frenzyTimer > 0 && cause !== "self_destruct" && cause !== "sacrifice") {
+      loss = Math.max(1, Math.round(loss * 1.2));
+    }
     this.lastCause = cause || this.lastCause;
     if (this.hasSynergy("toxic_tide") && loss >= 1) {
       this.spawnAcidPool(this.playerX, this.playerY, 70 + this.traitLevel("venom") * 12);
@@ -5484,7 +5653,39 @@ window.EVO = window.EVO || {};
     return parts.join(" · ");
   };
 
-  EvoEngine.prototype.getEvolutionChoices = function (nextEpoch, upgradeKind) {
+  EvoEngine.prototype.getRecipeTargetMap = function () {
+    const map = {};
+    const Tree = window.EVO.Tree;
+    if (!Tree || !this.domainId || this.domainId === "protist") return map;
+    if (this.speciesId && Tree.SPECIES_MAP && Tree.SPECIES_MAP[this.speciesId]) {
+      const sp = Tree.SPECIES_MAP[this.speciesId];
+      if (sp.recipe) {
+        sp.recipe.forEach(function (tid) { map[tid] = "T4觉醒配方"; });
+      }
+      return map;
+    }
+    if (this.strategyId) {
+      Tree.SPECIES.forEach(function (sp) {
+        if (sp.strategy === this.strategyId && sp.recipe) {
+          sp.recipe.forEach(function (tid) {
+            if (!map[tid]) map[tid] = "T3物种配方";
+          });
+        }
+      }.bind(this));
+      return map;
+    }
+    Tree.getStrategiesForDomain(this.domainId).forEach(function (st) {
+      if (st.recipe) {
+        st.recipe.forEach(function (tid) {
+          if (!map[tid]) map[tid] = "T2策略配方";
+        });
+      }
+    });
+    return map;
+  };
+
+  EvoEngine.prototype.getEvolutionChoices = function (nextEpoch, upgradeKind, excludeIds) {
+    const ex = excludeIds && excludeIds.length > 0 ? excludeIds : [];
     const statCards = window.EVO.Data.STAT_CARDS.filter(
       function (c) {
         return !c.minLevel || this.level >= c.minLevel;
@@ -5496,6 +5697,7 @@ window.EVO = window.EVO || {};
         def: c,
         currentLv: 0,
         synergyTip: null,
+        recipeTip: null,
         deltaTip: this.formatStatDeltas(c.deltas),
         isCounter: Boolean(
           (nextEpoch && nextEpoch.heatStress > 0 && c.deltas.heatRes > 0) ||
@@ -5508,6 +5710,12 @@ window.EVO = window.EVO || {};
 
     // 序章（前 3 次升级）：纯基础数值卡，让玩家直观感受 8 维数值与热抗/冷抗
     if (this.inIntro) {
+      if (ex.length > 0) {
+        const fresh = this.rng.shuffle(
+          statCards.filter(function (c) { return ex.indexOf(c.id) === -1; })
+        ).slice(0, 3);
+        if (fresh.length === 3) return fresh.map(makeStatItem);
+      }
       const mustPool = [];
       if (this.introUpgrades === 0) {
         mustPool.push(window.EVO.Data.STAT_CARD_MAP.st_atk, window.EVO.Data.STAT_CARD_MAP.st_hp, window.EVO.Data.STAT_CARD_MAP.st_aspd);
@@ -5521,23 +5729,29 @@ window.EVO = window.EVO || {};
 
     // 进化卡升级：纯视觉器官 / 攻击方式 / 防御武装三选一
     if (upgradeKind === "evo") {
-      const mutPicks = this.getMutationChoices(nextEpoch);
+      const mutPicks = this.getMutationChoices(nextEpoch, ex);
       if (mutPicks.length > 0) return mutPicks;
     }
 
-    // 普通强化：纯 8 维基础数值三选一（不改外观、不占状态栏）
-    const pickedStats = this.rng.shuffle(statCards.slice()).slice(0, 3).map(makeStatItem);
+    // 普通强化：纯 8 维基础数值三选一（支持换一批重随排除旧卡）
+    let statPool = statCards.filter(function (c) { return ex.indexOf(c.id) === -1; });
+    if (statPool.length < 3) statPool = statCards.slice();
+    const pickedStats = this.rng.shuffle(statPool).slice(0, 3).map(makeStatItem);
     const tempFx = this.getTempEffects(nextEpoch);
-    if (tempFx.heatDeficit >= 14 && pickedStats.every(function (x) { return !x.def.deltas.heatRes; })) {
-      pickedStats[0] = makeStatItem(window.EVO.Data.STAT_CARD_MAP.st_heat);
-    } else if (tempFx.coldDeficit >= 16 && pickedStats.every(function (x) { return !x.def.deltas.coldRes; })) {
-      pickedStats[0] = makeStatItem(window.EVO.Data.STAT_CARD_MAP.st_cold);
+    if (ex.length === 0) {
+      if (tempFx.heatDeficit >= 14 && pickedStats.every(function (x) { return !x.def.deltas.heatRes; })) {
+        pickedStats[0] = makeStatItem(window.EVO.Data.STAT_CARD_MAP.st_heat);
+      } else if (tempFx.coldDeficit >= 16 && pickedStats.every(function (x) { return !x.def.deltas.coldRes; })) {
+        pickedStats[0] = makeStatItem(window.EVO.Data.STAT_CARD_MAP.st_cold);
+      }
     }
     return pickedStats;
   };
 
-  EvoEngine.prototype.getMutationChoices = function (nextEpoch) {
+  EvoEngine.prototype.getMutationChoices = function (nextEpoch, excludeIds) {
+    const ex = excludeIds && excludeIds.length > 0 ? excludeIds : [];
     const all = window.EVO.Data.MUTATIONS.slice();
+    const recipeMap = this.getRecipeTargetMap();
     const synergyCandidates = [];
     window.EVO.Data.SYNERGIES.forEach(
       function (s) {
@@ -5551,10 +5765,25 @@ window.EVO = window.EVO || {};
     );
 
     const picks = [];
-    if (synergyCandidates.length > 0) {
-      const synId = this.rng.pick(synergyCandidates);
+    // 优先保证 1 张当前分支尚未点亮的配方突变卡（解决中后期凑不齐配方的问题）
+    const missingRecipePool = this.rng.shuffle(
+      all.filter(
+        function (m) {
+          return recipeMap[m.id] && this.traitLevel(m.id) === 0 && ex.indexOf(m.id) === -1;
+        }.bind(this)
+      )
+    );
+    if (missingRecipePool.length > 0) {
+      picks.push(missingRecipePool[0]);
+    }
+
+    const freshSynergy = synergyCandidates.filter(function (id) {
+      return ex.indexOf(id) === -1 && picks.every(function (p) { return p.id !== id; });
+    });
+    if (picks.length < 3 && freshSynergy.length > 0) {
+      const synId = this.rng.pick(freshSynergy);
       const found = window.EVO.Data.MUTATION_MAP[synId];
-      if (found) picks.push(found);
+      if (found && this.traitLevel(found.id) < 3) picks.push(found);
     }
 
     const pool = this.rng.shuffle(
@@ -5563,7 +5792,9 @@ window.EVO = window.EVO || {};
           return (
             picks.every(function (p) {
               return p.id !== m.id;
-            }) && this.traitLevel(m.id) < 3
+            }) &&
+            this.traitLevel(m.id) < 3 &&
+            ex.indexOf(m.id) === -1
           );
         }.bind(this)
       )
@@ -5571,6 +5802,16 @@ window.EVO = window.EVO || {};
 
     while (picks.length < 3 && pool.length > 0) {
       picks.push(pool.shift());
+    }
+
+    // 如果排除旧卡后不足 3 张，从所有未满 3 级的突变里补足
+    if (picks.length < 3) {
+      const fallback = this.rng.shuffle(
+        all.filter(function (m) {
+          return picks.every(function (p) { return p.id !== m.id; }) && this.traitLevel(m.id) < 3;
+        }.bind(this))
+      );
+      while (picks.length < 3 && fallback.length > 0) picks.push(fallback.shift());
     }
 
     return picks.map(
@@ -5595,11 +5836,13 @@ window.EVO = window.EVO || {};
         }
         const envFit = nextEpoch && nextEpoch.envKey ? m.fit[nextEpoch.envKey] || 0 : 0;
         const isCounter = Boolean(nextEpoch && nextEpoch.counters && nextEpoch.counters.indexOf(m.id) !== -1);
+        const recipeTip = recipeMap[m.id] ? "★ " + recipeMap[m.id] : null;
         return {
           kind: "trait",
           def: m,
           currentLv: this.traitLevel(m.id),
           synergyTip: synergyTip,
+          recipeTip: recipeTip,
           deltaTip: deltaTip,
           isCounter: isCounter,
           envFit: envFit,
@@ -5837,7 +6080,37 @@ window.EVO = window.EVO || {};
 
   EvoEngine.prototype.makeGateOption = function (preferXp) {
     const r = this.rng.next();
-    if (preferXp || r < 0.30) {
+    if (!this.inIntro && !preferXp && r < 0.22) {
+      const tactic = this.rng.next();
+      if (tactic < 0.36) {
+        return {
+          label: "生态净化",
+          sub: "清屏除怪并回血",
+          icon: "🌀",
+          color: "#a7f3d0",
+          kind: "purge",
+        };
+      }
+      if (tactic < 0.72) {
+        return {
+          label: "狂暴肾上腺",
+          sub: "10s攻速+55% · 易伤",
+          icon: "🔥",
+          color: "#fb923c",
+          kind: "frenzy",
+        };
+      }
+      if (this.population > 28) {
+        return {
+          label: "献祭共鸣",
+          sub: "-20%血 → 充能+1 & XP",
+          icon: "🩸",
+          color: "#f472b6",
+          kind: "sacrifice",
+        };
+      }
+    }
+    if (preferXp || r < 0.44) {
       const xpGain = Math.round(28 + this.level * 5);
       return {
         label: "+" + xpGain + " 蓝能量",
@@ -5848,7 +6121,7 @@ window.EVO = window.EVO || {};
         value: xpGain,
       };
     }
-    if (r < 0.68) {
+    if (r < 0.74) {
       const mult = this.traitLevel("split") > 0 ? 1.85 : 1.55;
       const showMult = Math.round(mult * 10) / 10;
       return {
@@ -6034,6 +6307,42 @@ window.EVO = window.EVO || {};
       this.addFloat(this.playerX, this.playerY - 40, "+" + opt.value + " 蓝能量", "#38bdf8", 17);
       this.spawnBurst(this.playerX, this.playerY, "#38bdf8", 18);
       window.EVO.Audio.gateGood();
+    } else if (opt.kind === "purge") {
+      const cleared = this.enemies.length;
+      for (let ei = this.enemies.length - 1; ei >= 0; ei--) {
+        const em = this.enemies[ei];
+        this.spawnBurst(em.x, em.y, "#a7f3d0", 12);
+        this.enemies.splice(ei, 1);
+      }
+      this.beams = [];
+      const heal = Math.max(8, Math.round(this.stats.maxHp * Math.min(0.28, 0.08 + cleared * 0.04)));
+      this.addPopulation(heal);
+      this.spawnRing(this.playerX, this.playerY, Math.max(this.width, this.height) * 0.68, "#a7f3d0", 0.45);
+      this.addFloat(this.playerX, this.playerY - 42, "🌀 生态净化! 清" + cleared + "怪 +" + formatPop(heal), "#a7f3d0", 18);
+      window.EVO.Audio.synergy();
+    } else if (opt.kind === "frenzy") {
+      this.frenzyTimer = 10.0;
+      this.addFloat(this.playerX, this.playerY - 42, "🔥 狂暴肾上腺! 10s 攻速+55%", "#fb923c", 18);
+      this.spawnBurst(this.playerX, this.playerY, "#fb923c", 22);
+      window.EVO.Audio.synergy();
+    } else if (opt.kind === "sacrifice") {
+      const cost = Math.min(Math.max(4, Math.round(this.population * 0.2)), Math.max(0, this.population - 10));
+      if (cost > 0) this.losePopulation(cost, "sacrifice");
+      this.fullChargeGates += 1;
+      const chargeStep = this.fullChargeGates % 3;
+      this.gainXp(55);
+      this.addFloat(
+        this.playerX,
+        this.playerY - 44,
+        chargeStep === 0 ? "🩸 献祭共鸣! (3/3 进化卡!)" : "🩸 献祭 -" + formatPop(cost) + " → 充能" + chargeStep + "/3 +55XP",
+        "#f472b6",
+        17
+      );
+      this.spawnBurst(this.playerX, this.playerY, "#f472b6", 22);
+      window.EVO.Audio.gateGood();
+      if (chargeStep === 0) {
+        this.triggerEvoCardMilestone("🩸 献祭充能共鸣 (3/3) · 进化卡");
+      }
     } else if (opt.kind === "trait") {
       this.addTrait(opt.traitId, false);
       window.EVO.Audio.gateGood();
@@ -6056,6 +6365,7 @@ window.EVO = window.EVO || {};
       color: finalFlag ? "#c084fc" : eb.color,
       core: finalFlag ? "#2a1252" : eb.core,
       final: finalFlag,
+      epochAct: ep.act || (this.epochIndex + 1),
       artKey: finalFlag ? "cthulhu" : null,
       x: this.width / 2,
       y: -70,
@@ -6073,6 +6383,11 @@ window.EVO = window.EVO || {};
       sdCharge: 0,
       attackTimer: 1.9,
       wallTimer: 5.5,
+      ventTimer: 3.4,
+      shieldTriggered: false,
+      shieldHp: 0,
+      shieldMax: 0,
+      escortTimer: 3.8,
       lungeState: "idle", // idle | warn | lunge | return
       lungeTimer: 0,
       lungeX: this.width / 2,
@@ -6119,10 +6434,43 @@ window.EVO = window.EVO || {};
     });
   };
 
-  EvoEngine.prototype.damageBoss = function (dmg, color) {
+  EvoEngine.prototype.damageBoss = function (dmg, color, isShieldBreaker) {
     if (!this.boss) return;
-    this.boss.hp -= dmg;
+    if (this.boss.shieldHp > 0) {
+      const shieldDmg = isShieldBreaker ? dmg * 1.65 : dmg;
+      this.boss.shieldHp = Math.max(0, this.boss.shieldHp - shieldDmg);
+      this.boss.hitFlash = 0.08;
+      if (Math.random() < 0.35) {
+        this.spawnBurst(this.boss.x + this.rng.range(-28, 28), this.boss.y + this.rng.range(-18, 22), "#8be6ff", 4);
+      }
+      if (this.boss.shieldHp <= 0) {
+        const shatter = Math.round(this.boss.maxHp * 0.08);
+        this.boss.hp -= shatter;
+        this.boss.lungeState = "idle";
+        this.boss.attackTimer = Math.max(this.boss.attackTimer, 1.8);
+        this.spawnRing(this.boss.x, this.boss.y, this.boss.r * 2.2, "#8be6ff", 0.45);
+        this.spawnBurst(this.boss.x, this.boss.y, "#8be6ff", 24);
+        this.addFloat(this.boss.x, this.boss.y - 24, "💥 冰甲碎裂! -" + shatter, "#8be6ff", 18);
+        this.shake(0.28, 6);
+        window.EVO.Audio.wallCrack();
+      } else {
+        this.emitBossHud();
+        return;
+      }
+    } else {
+      this.boss.hp -= dmg;
+    }
     this.boss.hitFlash = 0.1;
+    if (this.boss.epochAct === 2 && !this.boss.final && !this.boss.shieldTriggered && this.boss.hp <= this.boss.maxHp * 0.6 && this.boss.hp > 0) {
+      this.boss.shieldTriggered = true;
+      this.boss.shieldMax = Math.round(this.boss.maxHp * 0.22);
+      this.boss.shieldHp = this.boss.shieldMax;
+      this.spawnRing(this.boss.x, this.boss.y, this.boss.r * 1.9, "#8be6ff", 0.45);
+      this.addFloat(this.boss.x, this.boss.y - 26, "❄️ 寒潮冰甲!", "#8be6ff", 18);
+      if (this.cb.onBanner) {
+        this.cb.onBanner("Boss 机制触发", "❄️ 寒潮冰甲启动！", "高频攻速 / 闪电 / 剧毒可快速破盾", "bottleneck");
+      }
+    }
     if (!this.boss.enraged && this.boss.hp <= this.boss.maxHp * 0.45) {
       this.boss.enraged = true;
       this.shake(0.3, 6);
@@ -6293,7 +6641,27 @@ window.EVO = window.EVO || {};
 
     // Boss 招式
     if (!b.final) {
-      // 中期巨虾：预警红线 -> 俯冲撕咬 -> 拉回
+      // 第 1 幕沸渊蠕虫：周期性热液喷口预警柱
+      if (b.epochAct === 1) {
+        b.ventTimer -= dt;
+        if (b.ventTimer <= 0) {
+          b.ventTimer = b.enraged ? 2.8 : 3.6;
+          this.spawnBeamVolley(1, true);
+          this.addFloat(b.x, b.y + b.r + 12, "🔥 热液喷发!", "#ff9f43", 14);
+        }
+      }
+      // 第 3 幕利维坦：召唤护卫鱼群拦截弹幕，考验散射/穿透/AOE
+      if (b.epochAct === 3) {
+        b.escortTimer -= dt;
+        if (b.escortTimer <= 0 && this.enemies.length < 4) {
+          b.escortTimer = b.enraged ? 3.4 : 4.5;
+          [-42, 42].forEach(function (dx) {
+            this.spawnRewardMob(clamp(b.x + dx, 36, this.width - 36), b.y + b.r + 10);
+          }.bind(this));
+          this.addFloat(b.x, b.y + b.r + 12, "🐟 护卫鱼群!", "#ff8fa3", 14);
+        }
+      }
+      // 通用前冲：预警红线 -> 俯冲撕咬 -> 拉回
       b.attackTimer -= dt;
       if (b.lungeState === "idle" && b.attackTimer <= 0) {
         b.lungeState = "warn";
@@ -6371,10 +6739,11 @@ window.EVO = window.EVO || {};
     const isAwPhage = this.awakeningId === "t4_phage";
     const isAwColony = this.awakeningId === "t4_colony";
     const tempFx = this.getTempEffects(ep);
+    const buffAspdMult = (this.overclockTimer > 0 ? 1.4 : 1) * (this.frenzyTimer > 0 ? 1.55 : 1);
     const effAspd = clamp(
-      this.stats.aspd * (isCobra ? 1.18 : 1) * (isAwEel ? 1.28 : 1) * tempFx.aspdMult,
+      this.stats.aspd * (isCobra ? 1.18 : 1) * (isAwEel ? 1.28 : 1) * tempFx.aspdMult * buffAspdMult,
       0.8,
-      7.0
+      9.5
     );
     const fangCd = 1 / effAspd;
     this.fangTimer -= dt;
@@ -6419,7 +6788,7 @@ window.EVO = window.EVO || {};
       }
     }
 
-    // 3. 生物放电连锁闪电（也打 Boss！）
+    // 3. 生物放电连锁闪电（也打 Boss，破盾额外+65%！）
     const boltLv = this.traitLevel("bolt");
     if (boltLv > 0 && (this.enemies.length > 0 || this.boss)) {
       this.boltTimer -= dt;
@@ -6429,7 +6798,7 @@ window.EVO = window.EVO || {};
         const dmg = (6 + boltLv * 4) * darkBonus;
         if (this.boss) {
           points.push({ x: this.boss.x, y: this.boss.y });
-          this.damageBoss(dmg * 1.4, "#7be3ff");
+          this.damageBoss(dmg * 1.4, "#7be3ff", true);
           if (this.mode !== "playing") return;
         }
         const maxJumps = Math.min(2 + boltLv + (this.hasSynergy("thunder_eel") ? 2 : 0), this.enemies.length);
@@ -6578,6 +6947,8 @@ window.EVO = window.EVO || {};
     const dt = this.slowMoTimer > 0 ? rawDt * 0.34 : rawDt;
     if (this.slowMoTimer > 0) this.slowMoTimer = Math.max(0, this.slowMoTimer - rawDt);
     if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - rawDt);
+    if (this.overclockTimer > 0) this.overclockTimer = Math.max(0, this.overclockTimer - dt);
+    if (this.frenzyTimer > 0) this.frenzyTimer = Math.max(0, this.frenzyTimer - dt);
     if (this.hurtFlash > 0) this.hurtFlash = Math.max(0, this.hurtFlash - rawDt * 2.2);
     if (this.whiteFlash > 0) this.whiteFlash = Math.max(0, this.whiteFlash - rawDt * 1.8);
     if (this.shakeTime > 0) this.shakeTime = Math.max(0, this.shakeTime - rawDt);
@@ -6729,7 +7100,7 @@ window.EVO = window.EVO || {};
     }
 
     // 玩家左右丝滑追踪 + 横流推力（显式移速 SPD + 极寒减速，生物膜免疫洋流与引力！）
-    const moveSpeed = clamp((this.stats.spd / 100) * 13.5 * tempFx.spdMult, 8.0, 26.0);
+    const moveSpeed = clamp((this.stats.spd / 100) * 13.5 * tempFx.spdMult * (this.frenzyTimer > 0 ? 1.25 : 1), 8.0, 30.0);
     const currentPush =
       this.speciesId === "biofilm"
         ? 0
@@ -6851,7 +7222,7 @@ window.EVO = window.EVO || {};
         const heal = Math.max(1, Math.round(f.value * bioBonus));
         if (hpRoom > 0) this.addPopulation(Math.min(heal, hpRoom));
         // 满血吃浮游物也绝不浪费：直接转化成额外经验！
-        const xpGain = (f.xp || f.value * 2.1) * bioBonus * (hpRoom <= 0 ? 1.25 : 1);
+        const xpGain = (f.xp || f.value * 2.1) * bioBonus;
         this.gainXp(xpGain);
         this.addEpochProgress(2.6 * f.value);
         this.spawnBurst(f.x, f.y, f.hue === 52 ? "#ffd166" : "#4df7d8", 4);
@@ -7052,7 +7423,7 @@ window.EVO = window.EVO || {};
         a.tick = 0.24;
         const dmg = 3.2 + this.traitLevel("venom") * 2.2;
         if (this.boss && Math.hypot(this.boss.x - a.x, this.boss.y - a.y) < a.r + this.boss.r) {
-          this.damageBoss(dmg * 1.15, "#b7ff4a");
+          this.damageBoss(dmg * 1.15, "#b7ff4a", true);
           if (this.mode !== "playing") return;
         }
         for (let j = 0; j < this.enemies.length; j++) {
@@ -7317,6 +7688,9 @@ window.EVO = window.EVO || {};
       nextUpgradeKind: "normal",
       fullChargeGates: this.fullChargeGates,
       evoCardsEarned: this.evoCardsEarned,
+      overclockTimer: this.overclockTimer,
+      frenzyTimer: this.frenzyTimer,
+      rerollsLeft: this.rerollsLeft,
       level: this.level,
       xpPct: clamp((this.xp / Math.max(1, this.xpNext)) * 100, 0, 100),
       inIntro: this.inIntro,
@@ -7865,6 +8239,31 @@ window.EVO = window.EVO || {};
       ctx.fill();
     }
 
+    // 寒潮冰甲护盾环
+    if (b.shieldHp > 0 && b.shieldMax > 0) {
+      const spct = clamp(b.shieldHp / b.shieldMax, 0, 1);
+      ctx.save();
+      ctx.rotate(this.globalTime * 1.1);
+      ctx.strokeStyle = "rgba(139, 230, 255, 0.85)";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      for (let hi = 0; hi < 6; hi++) {
+        const ang = (hi / 6) * Math.PI * 2;
+        const hx = Math.cos(ang) * r * 1.38;
+        const hy = Math.sin(ang) * r * 1.38;
+        if (hi === 0) ctx.moveTo(hx, hy);
+        else ctx.lineTo(hx, hy);
+      }
+      ctx.closePath();
+      ctx.stroke();
+      ctx.restore();
+      ctx.strokeStyle = "#e0f7ff";
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 1.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * spct);
+      ctx.stroke();
+    }
+
     ctx.restore();
   };
 
@@ -8148,6 +8547,10 @@ window.EVO = window.EVO || {};
   const mutationTitle = qs("mutation-title");
   const mutationForecast = qs("mutation-forecast");
   const mutationGrid = qs("mutation-grid");
+  const mutationActions = qs("mutation-actions");
+  const btnRerollCards = qs("btn-reroll-cards");
+  const gameVersionEl = qs("game-version");
+  if (gameVersionEl && window.EVO.VERSION) gameVersionEl.textContent = window.EVO.VERSION;
   const resultModal = qs("result-modal");
   const resultCodexTip = qs("result-codex-tip");
   const codexModal = qs("codex-modal");
@@ -8270,6 +8673,9 @@ window.EVO = window.EVO || {};
       if (item.synergyTip) {
         tagsHtml.push('<span class="m-tag syn">' + item.synergyTip + "</span>");
       }
+      if (item.recipeTip) {
+        tagsHtml.push('<span class="m-tag recipe">' + item.recipeTip + "</span>");
+      }
       if (!isStat && item.envLabel && item.envFit < 0) {
         tagsHtml.push('<span class="m-tag bad">' + item.envLabel + "承压↓</span>");
       } else if (m.badTag && m.badTag !== "无副作用") {
@@ -8302,11 +8708,19 @@ window.EVO = window.EVO || {};
       mutationGrid.appendChild(btn);
     });
 
+    if (mutationActions && btnRerollCards) {
+      const rem = typeof engine.rerollsLeft === "number" ? engine.rerollsLeft : 0;
+      mutationActions.classList.remove("hidden");
+      btnRerollCards.textContent = rem > 0 ? "🎲 换一批 (剩余 " + rem + ")" : "🎲 重随次数已用完";
+      btnRerollCards.disabled = rem <= 0;
+    }
+
     mutationModal.classList.remove("hidden");
   }
 
   function renderTreeModal(tier, epoch, items, rawStats) {
     setModalTier("tier-tree");
+    if (mutationActions) mutationActions.classList.add("hidden");
     renderStatsGrid(modalStatsGrid, rawStats || engine.stats);
     mutationGrid.innerHTML = "";
     if (tier === "T1") {
@@ -8500,13 +8914,20 @@ window.EVO = window.EVO || {};
         hudXpFill.classList.remove("next-evo");
       }
       if (hudXpTag) {
-        hudXpTag.classList.remove("next-evo");
-        if (info.inIntro) {
+        hudXpTag.classList.remove("next-evo", "overclock", "frenzy");
+        if (info.overclockTimer > 0) {
+          hudXpTag.classList.add("overclock");
+          hudXpTag.textContent = "⚡ 超频爆发 " + info.overclockTimer.toFixed(1) + "s!";
+        } else if (info.frenzyTimer > 0) {
+          hudXpTag.classList.add("frenzy");
+          hudXpTag.textContent = "🔥 狂暴肾上腺 " + info.frenzyTimer.toFixed(1) + "s";
+        } else if (info.inIntro) {
           hudXpTag.textContent = "⚡ 蓝色能量 · 初生普通强化";
         } else {
           const chargeMod = (info.fullChargeGates || 0) % 3;
+          const prefix = (info.level || 1) >= 11 ? "⚡ 基因超频充能" : "⚡ 蓝色能量 · 普通强化";
           hudXpTag.textContent =
-            "⚡ 蓝色能量 · 普通强化" + (chargeMod > 0 ? " · 充能" + chargeMod + "/3" : "");
+            prefix + (chargeMod > 0 ? " · 充能" + chargeMod + "/3" : "");
         }
       }
 
@@ -8735,6 +9156,12 @@ window.EVO = window.EVO || {};
   }, 16);
 
   // 按钮事件
+  if (btnRerollCards) {
+    btnRerollCards.addEventListener("click", function () {
+      engine.rerollCurrentUpgrade();
+    });
+  }
+
   if (btnStats) {
     btnStats.addEventListener("click", function () {
       if (!statsPopover) return;

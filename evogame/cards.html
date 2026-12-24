@@ -1669,6 +1669,7 @@ body.compact .sp-canvas-wrap {
         <div class="hero-eyebrow">
           <a class="back-link" href="./index.html" id="back-to-game">← 返回游戏</a>
           <span class="badge-pill">深海演化档案 · 独立图鉴页</span>
+          <span class="badge-pill" id="cards-version">v1.3.0</span>
           <span class="badge-source" id="save-status-badge">读取存档中…</span>
         </div>
         <h1 class="hero-title">给你十亿年 · <span>进化卡图鉴</span></h1>
@@ -1954,6 +1955,7 @@ window.EVO = window.EVO || {};
 
 // === src/data.js ===
 window.EVO = window.EVO || {};
+window.EVO.VERSION = "v1.3.0";
 
 (function () {
   // 环境维度：高温、极寒、捕食、饥荒、黑暗、缺氧、洋流
@@ -2106,6 +2108,55 @@ window.EVO = window.EVO || {};
       goodTag: "双抗↑",
       badTag: "不加攻击",
       minLevel: 4,
+    },
+    {
+      id: "st_berserk",
+      kind: "stat",
+      name: "狂暴腺体",
+      icon: "💢",
+      color: "#ff4757",
+      short: "大幅提高攻击与攻速，代价是热抗下降",
+      deltas: { atk: 14, aspd: 0.6, heatRes: -8 },
+      goodTag: "输出↑↑",
+      badTag: "热抗-8",
+      minLevel: 6,
+    },
+    {
+      id: "st_abyss_core",
+      kind: "stat",
+      name: "深渊高压核",
+      icon: "🪨",
+      color: "#ffd166",
+      short: "护甲与繁殖双双暴涨，但更怕极寒",
+      deltas: { def: 12, regen: 1.8, coldRes: -8 },
+      goodTag: "坦度↑↑",
+      badTag: "冷抗-8",
+      minLevel: 6,
+    },
+    {
+      id: "st_hyper_split",
+      kind: "stat",
+      name: "过载裂殖",
+      icon: "🧬",
+      color: "#38bdf8",
+      short: "种群上限与攻速大幅跃升，防御小幅降低",
+      deltas: { maxHp: 48, aspd: 0.5, def: -5 },
+      healRatio: 0.35,
+      goodTag: "上限/攻速↑↑",
+      badTag: "防御-5",
+      minLevel: 6,
+    },
+    {
+      id: "st_thermo_shift",
+      kind: "stat",
+      name: "极端驯化",
+      icon: "🧪",
+      color: "#c084fc",
+      short: "牺牲少量血量上限，换取双极高额抗性",
+      deltas: { heatRes: 20, coldRes: 20, maxHp: -10 },
+      goodTag: "双抗↑↑",
+      badTag: "上限-10",
+      minLevel: 6,
     },
   ];
 
@@ -4074,6 +4125,9 @@ window.EVO = window.EVO || {};
   const Storage = window.EVO.Storage;
   const Assets = window.EVO.Assets;
   const Creature = window.EVO.Creature;
+
+  const verEl = document.getElementById("cards-version");
+  if (verEl && window.EVO.VERSION) verEl.textContent = window.EVO.VERSION;
 
   const ENV_KEYS = ["predation", "famine", "cold", "dark", "hypoxia", "current"];
 
