@@ -1669,7 +1669,7 @@ body.compact .sp-canvas-wrap {
         <div class="hero-eyebrow">
           <a class="back-link" href="./index.html" id="back-to-game">← 返回游戏</a>
           <span class="badge-pill">深海演化档案 · 独立图鉴页</span>
-          <span class="badge-pill" id="cards-version">v1.3.1</span>
+          <span class="badge-pill" id="cards-version">v1.4.0</span>
           <span class="badge-source" id="save-status-badge">读取存档中…</span>
         </div>
         <h1 class="hero-title">给你十亿年 · <span>进化卡图鉴</span></h1>
@@ -1955,7 +1955,7 @@ window.EVO = window.EVO || {};
 
 // === src/data.js ===
 window.EVO = window.EVO || {};
-window.EVO.VERSION = "v1.3.1";
+window.EVO.VERSION = "v1.4.0";
 
 (function () {
   // 环境维度：高温、极寒、捕食、饥荒、黑暗、缺氧、洋流
@@ -3909,9 +3909,146 @@ window.EVO = window.EVO || {};
       ctx.setLineDash([]);
     }
 
-    // 14. T3 物种专属轮廓特征（结算卡大图与局内主角都清晰可辨）
+    // 14. T1 大域 / T2 策略 / T4 SSR 觉醒专属形态与气场（让每一阶进化肉眼可见！）
+    if (opts.domainId || opts.strategyId || opts.awakeningId) {
+      drawStageAura(ctx, opts, rr, t, detail);
+    }
+
+    // 15. T3 物种专属轮廓特征（结算卡大图与局内主角都清晰可辨）
     if (opts.style) {
       drawSpeciesAccent(ctx, opts.style, rr, t, detail);
+    }
+
+    ctx.restore();
+  }
+
+  function drawStageAura(ctx, opts, rr, t, detail) {
+    const dom = opts.domainId;
+    const strat = opts.strategyId;
+    const aw = opts.awakeningId;
+    const lw = Math.max(1.4, rr * (detail ? 0.055 : 0.08));
+    ctx.save();
+
+    // T1 大域基础轮廓特征
+    if (dom === "bacteria") {
+      ctx.strokeStyle = "rgba(183, 255, 74, 0.72)";
+      ctx.lineWidth = lw;
+      ctx.setLineDash([rr * 0.28, rr * 0.16]);
+      ctx.beginPath();
+      ctx.arc(0, 0, rr * 1.18, t * 0.9, t * 0.9 + Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "#d9ff70";
+      for (let i = 0; i < 4; i++) {
+        const a = t * 1.4 + (i * Math.PI) / 2;
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * rr * 1.24, Math.sin(a) * rr * 1.24, Math.max(1.8, rr * 0.09), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (dom === "plant") {
+      ctx.fillStyle = "rgba(82, 242, 142, 0.48)";
+      ctx.strokeStyle = "#8dffb8";
+      ctx.lineWidth = lw * 0.8;
+      for (let i = 0; i < 4; i++) {
+        const a = (i * Math.PI) / 2 + Math.PI / 4 + Math.sin(t * 1.6) * 0.08;
+        ctx.save();
+        ctx.rotate(a);
+        ctx.beginPath();
+        ctx.ellipse(rr * 1.08, 0, rr * 0.34, rr * 0.15, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+    } else if (dom === "animal") {
+      ctx.fillStyle = "rgba(255, 122, 150, 0.56)";
+      ctx.strokeStyle = "#ffb3c4";
+      ctx.lineWidth = lw * 0.85;
+      [-1, 1].forEach(function (s) {
+        ctx.beginPath();
+        ctx.moveTo(s * rr * 0.72, -rr * 0.2);
+        ctx.lineTo(s * rr * 1.38, rr * 0.26);
+        ctx.lineTo(s * rr * 0.68, rr * 0.56);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      });
+    } else if (dom === "protist") {
+      ctx.strokeStyle = "rgba(168, 220, 245, 0.72)";
+      ctx.lineWidth = lw;
+      ctx.beginPath();
+      ctx.arc(0, 0, rr * 1.24, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // T2 策略纹章
+    if (strat === "p_canopy" || strat === "p_trap") {
+      ctx.strokeStyle = strat === "p_canopy" ? "rgba(140, 255, 165, 0.72)" : "rgba(255, 130, 158, 0.78)";
+      ctx.lineWidth = lw;
+      const rays = 6;
+      for (let i = 0; i < rays; i++) {
+        const a = (i / rays) * Math.PI * 2 - t * 0.5;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * rr * 1.06, Math.sin(a) * rr * 1.06);
+        ctx.lineTo(Math.cos(a) * rr * 1.44, Math.sin(a) * rr * 1.44);
+        ctx.stroke();
+      }
+    } else if (strat === "a_hunter" || strat === "a_titan") {
+      ctx.strokeStyle = strat === "a_hunter" ? "#ff7a96" : "#7cc8ff";
+      ctx.lineWidth = lw * 1.15;
+      ctx.beginPath();
+      if (strat === "a_hunter") {
+        ctx.moveTo(-rr * 0.78, -rr * 0.72);
+        ctx.lineTo(0, -rr * 1.48);
+        ctx.lineTo(rr * 0.78, -rr * 0.72);
+      } else {
+        for (let hi = 0; hi < 6; hi++) {
+          const ha = (hi / 6) * Math.PI * 2;
+          const hx = Math.cos(ha) * rr * 1.26;
+          const hy = Math.sin(ha) * rr * 1.26;
+          if (hi === 0) ctx.moveTo(hx, hy);
+          else ctx.lineTo(hx, hy);
+        }
+        ctx.closePath();
+      }
+      ctx.stroke();
+    } else if (strat === "b_colony" || strat === "b_extreme") {
+      ctx.strokeStyle = strat === "b_colony" ? "#73ffe8" : "#ffd166";
+      ctx.lineWidth = lw;
+      ctx.beginPath();
+      ctx.arc(0, 0, rr * 1.32, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // T4 SSR 幻想觉醒：双层星环 + 元素光翼
+    if (aw) {
+      const awColor =
+        aw === "t4_eel" ? "#6ce5ff" :
+        aw === "t4_titan" ? "#7cc8ff" :
+        aw === "t4_flytrap" ? "#ff7096" :
+        aw === "t4_canopy" ? "#7effa8" :
+        aw === "t4_phage" ? "#b7ff4a" : "#73ffe8";
+      ctx.save();
+      ctx.rotate(t * 1.1);
+      ctx.strokeStyle = awColor;
+      ctx.lineWidth = lw * 1.3;
+      ctx.setLineDash([rr * 0.45, rr * 0.22]);
+      ctx.beginPath();
+      ctx.arc(0, 0, rr * 1.48, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      // 对称元素翼芒
+      ctx.fillStyle = awColor;
+      ctx.globalAlpha = 0.34;
+      [-1, 1].forEach(function (s) {
+        ctx.beginPath();
+        ctx.moveTo(s * rr * 0.9, -rr * 0.15);
+        ctx.quadraticCurveTo(s * rr * 1.95, -rr * 0.85, s * rr * 1.75, rr * 0.35);
+        ctx.quadraticCurveTo(s * rr * 1.32, rr * 0.52, s * rr * 0.88, rr * 0.35);
+        ctx.closePath();
+        ctx.fill();
+      });
     }
 
     ctx.restore();
